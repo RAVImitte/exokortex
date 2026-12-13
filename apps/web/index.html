@@ -20,7 +20,13 @@
         document.documentElement.dataset.theme = dark ? "dark" : "light";
         try {
           var palette = JSON.parse(localStorage.getItem("exokortex-palette") || "null");
-          var map = { background: "--cherry", canvas: "--canvas", blush: "--blush", lime: "--lime", ink: "--ink" };
+          var map = {
+            background: "--cherry",
+            canvas: "--canvas",
+            blush: "--blush",
+            lime: "--lime",
+            ink: "--ink",
+          };
           var previous = {
             background: "#2f1b18",
             canvas: "#d9b4b0",

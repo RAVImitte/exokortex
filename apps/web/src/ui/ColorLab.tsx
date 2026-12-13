@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { normalizeHex, paletteFields, resetPalette, setPaletteColor, usePalette } from "../palette.js";
+import {
+  normalizeHex,
+  paletteFields,
+  resetPalette,
+  setPaletteColor,
+  usePalette,
+} from "../palette.js";
 
 export function ColorFields() {
   const palette = usePalette();
@@ -62,4 +68,3 @@ function ColorRow({
     </label>
   );
 }
-
