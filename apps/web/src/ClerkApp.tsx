@@ -13,6 +13,7 @@ import type { Me } from "./api/types.js";
 import { Brand } from "./layout/Brand.js";
 import { Shell } from "./layout/Shell.js";
 import { LandingPage } from "./pages/LandingPage.js";
+import { AuthLayout } from "./pages/LoginPage.js";
 import { AppRoutes, Loading } from "./routes.js";
 
 const clerkKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ?? "";

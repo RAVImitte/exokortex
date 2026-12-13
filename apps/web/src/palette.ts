@@ -44,7 +44,7 @@ function readStored(): Palette {
     const raw = localStorage.getItem(storageKey);
     if (!raw) return { ...paletteDefaults };
     const parsed = JSON.parse(raw) as Partial<Palette>;
-    const next = { ...paletteDefaults };
+    const next: Palette = { ...paletteDefaults };
     for (const key of Object.keys(paletteDefaults) as PaletteKey[]) {
       const color = normalizeHex(parsed[key] ?? "");
       if (color) next[key] = color;
