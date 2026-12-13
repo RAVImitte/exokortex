@@ -1,0 +1,19 @@
+.home .page-header h1 {
+  font-size: clamp(2.6rem, 5vw, 3.6rem);
+}
+
+.home .page-header p {
+  max-width: 34rem;
+  margin-top: 10px;
+  font-size: 1.05rem;
+}
+
+.home .checklist {
+  margin-bottom: 28px;
+}
+
+.home .empty h3 {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 400;
+}

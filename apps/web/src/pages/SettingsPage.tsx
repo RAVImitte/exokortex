@@ -4,6 +4,7 @@ import { api, messageOf } from "../api/client.js";
 import type { Me } from "../api/types.js";
 import { useTheme } from "../theme.js";
 import { Button } from "../ui/Button.js";
+import { ColorFields } from "../ui/ColorLab.js";
 import { Card } from "../ui/Card.js";
 import { ConfirmDialog } from "../ui/ConfirmDialog.js";
 import { Field, Select } from "../ui/Field.js";
@@ -121,19 +122,22 @@ export function SettingsPage() {
       <div className="settings-section">
         <div>
           <h2>Appearance</h2>
-          <p>System follows your operating system setting.</p>
+          <p>System follows your operating system setting. Colors are saved in this browser.</p>
         </div>
         <Card>
-          <Segmented
-            label="Theme"
-            value={choice}
-            onChange={setChoice}
-            options={[
-              { value: "system", label: "System", icon: Monitor },
-              { value: "light", label: "Light", icon: Sun },
-              { value: "dark", label: "Dark", icon: Moon },
-            ]}
-          />
+          <div className="stack">
+            <Segmented
+              label="Theme"
+              value={choice}
+              onChange={setChoice}
+              options={[
+                { value: "system", label: "System", icon: Monitor },
+                { value: "light", label: "Light", icon: Sun },
+                { value: "dark", label: "Dark", icon: Moon },
+              ]}
+            />
+            <ColorFields />
+          </div>
         </Card>
       </div>
       <div className="settings-section">

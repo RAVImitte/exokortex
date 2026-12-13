@@ -50,7 +50,7 @@ export function DashboardPage() {
   const recent = data.recentActivity ?? [];
 
   return (
-    <section>
+    <section className="home">
       <PageHeader
         title="Home"
         description="What changed in your work, and what is waiting on you."

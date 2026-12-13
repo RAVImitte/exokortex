@@ -1,8 +1,10 @@
 import { MotionConfig } from "motion/react";
 import { lazy, Suspense, useEffect, useState } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { api } from "./api/client.js";
 import type { Me } from "./api/types.js";
 import { Shell } from "./layout/Shell.js";
+import { LandingPage } from "./pages/LandingPage.js";
 import { LoginPage } from "./pages/LoginPage.js";
 import { AppRoutes, Loading } from "./routes.js";
 import { ToastProvider } from "./ui/Toast.js";
@@ -34,10 +36,25 @@ function DevApp() {
       .catch(() => setMe(null));
   }, []);
   if (me === undefined) return <Loading />;
-  if (!me) return <LoginPage onDone={setMe} />;
   return (
-    <Shell me={me}>
-      <AppRoutes />
-    </Shell>
+    <Routes>
+      <Route path="/" element={<LandingPage signedIn={Boolean(me)} />} />
+      <Route
+        path="/login"
+        element={me ? <Navigate to="/dashboard" replace /> : <LoginPage onDone={setMe} />}
+      />
+      <Route
+        path="*"
+        element={
+          me ? (
+            <Shell me={me}>
+              <AppRoutes />
+            </Shell>
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+    </Routes>
   );
 }

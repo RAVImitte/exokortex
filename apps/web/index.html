@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <title>ExoKortex</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=Instrument+Serif:ital@0;1&display=swap"
+      rel="stylesheet"
+    />
     <script>
       (function () {
         var stored = localStorage.getItem("exokortex-theme");
@@ -12,6 +18,31 @@
           stored === "dark" ||
           (stored !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.dataset.theme = dark ? "dark" : "light";
+        try {
+          var palette = JSON.parse(localStorage.getItem("exokortex-palette") || "null");
+          var map = { background: "--cherry", canvas: "--canvas", blush: "--blush", lime: "--lime", ink: "--ink" };
+          var previous = {
+            background: "#2f1b18",
+            canvas: "#d9b4b0",
+            blush: "#d9b4b0",
+            lime: "#c8ff1a",
+            ink: "#1a2824",
+          };
+          var stale =
+            palette &&
+            Object.keys(previous).every(function (key) {
+              return String(palette[key] || "").toLowerCase() === previous[key];
+            });
+          if (stale) localStorage.removeItem("exokortex-palette");
+          else if (palette) {
+            Object.keys(map).forEach(function (key) {
+              var color = palette[key];
+              if (typeof color === "string" && /^#[0-9a-fA-F]{6}$/.test(color)) {
+                document.documentElement.style.setProperty(map[key], color);
+              }
+            });
+          }
+        } catch (error) {}
       })();
     </script>
   </head>

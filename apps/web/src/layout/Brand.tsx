@@ -1,12 +1,12 @@
-import { Brain } from "lucide-react";
+import { Link } from "react-router-dom";
 
 export function Brand() {
   return (
-    <div className="brand">
-      <span className="brand-mark">
-        <Brain size={16} />
+    <Link to="/" className="brand">
+      <span className="brand-mark" aria-hidden="true">
+        X
       </span>
       ExoKortex
-    </div>
+    </Link>
   );
 }

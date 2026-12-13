@@ -7,11 +7,12 @@ import {
   UserButton,
 } from "@clerk/clerk-react";
 import { useEffect, useState } from "react";
+import { Route, Routes } from "react-router-dom";
 import { api, setSessionToken } from "./api/client.js";
 import type { Me } from "./api/types.js";
 import { Brand } from "./layout/Brand.js";
 import { Shell } from "./layout/Shell.js";
-import { AuthLayout } from "./pages/LoginPage.js";
+import { LandingPage } from "./pages/LandingPage.js";
 import { AppRoutes, Loading } from "./routes.js";
 
 const clerkKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ?? "";
@@ -27,17 +28,27 @@ export default function ClerkApp() {
   return (
     <ClerkProvider publishableKey={clerkKey}>
       <SignedOut>
-        <div className="auth">
-          <div className="auth-glow auth-glow-1" />
-          <div className="auth-glow auth-glow-2" />
-          <div className="auth-clerk">
-            <Brand />
-            <SignIn routing="hash" />
-          </div>
-        </div>
+        <Routes>
+          <Route path="/" element={<LandingPage signedIn={false} />} />
+          <Route
+            path="/login"
+            element={
+              <div className="auth">
+                <div className="auth-clerk">
+                  <Brand />
+                  <SignIn routing="hash" />
+                </div>
+              </div>
+            }
+          />
+          <Route path="*" element={<LandingPage signedIn={false} />} />
+        </Routes>
       </SignedOut>
       <SignedIn>
-        <ClerkSession />
+        <Routes>
+          <Route path="/" element={<LandingPage signedIn />} />
+          <Route path="*" element={<ClerkSession />} />
+        </Routes>
       </SignedIn>
     </ClerkProvider>
   );

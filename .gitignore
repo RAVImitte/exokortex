@@ -29,6 +29,10 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+.cursor/
+
+# Local scratch scripts
+apps/worker/tmp-*.mjs
 
 # Taste Skill direction sheets and inspection screenshots
 .taste-skill/
