@@ -1,16 +1,16 @@
-import { Check, ExternalLink, FolderGit2, Plug, RefreshCw, Search } from "lucide-react";
-import { motion } from "motion/react";
+import { Check, RefreshCw, Search } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, messageOf } from "../api/client.js";
 import type { RepositoryRow } from "../api/types.js";
-import { AnimatedItem, AnimatedList } from "../ui/AnimatedList.js";
+import { useDashboard } from "../hooks/useDashboard.js";
 import { Button, ButtonLink, IconButton } from "../ui/Button.js";
 import { EmptyState } from "../ui/EmptyState.js";
 import { Input } from "../ui/Field.js";
+import { Frame } from "../ui/Film.js";
 import { BuildPortfolioButton } from "../ui/BuildPortfolioButton.js";
 import { PageHeader } from "../ui/PageHeader.js";
 import { Segmented, type SegmentOption } from "../ui/Segmented.js";
-import { SkeletonCards } from "../ui/Skeleton.js";
+import { SkeletonRows } from "../ui/Skeleton.js";
 import { useToast } from "../ui/Toast.js";
 import { providerMeta, useConnectedToast } from "../ui/providers.js";
 
@@ -21,7 +21,7 @@ export function RepositoriesPage() {
   const [repos, setRepos] = useState<RepositoryRow[] | null>(null);
   const [filter, setFilter] = useState<Filter>("ALL");
   const [query, setQuery] = useState("");
-  const [scanning, setScanning] = useState(false);
+  const { running, startScan, starting, refresh } = useDashboard();
   const toast = useToast();
   useConnectedToast();
 
@@ -54,22 +54,10 @@ export function RepositoriesPage() {
         body: JSON.stringify({ role }),
       });
       if (role === "PORTFOLIO") toast.success(`${repo.name} is now your portfolio.`);
-      await load();
+      await Promise.all([load(), refresh()]);
     } catch (err) {
       setRepos(before);
       toast.error(messageOf(err, "Could not change the role"));
-    }
-  }
-
-  async function scan() {
-    setScanning(true);
-    try {
-      await api("/api/scans", { method: "POST" });
-      toast.success("Scan queued. Results appear in Activity.");
-    } catch (err) {
-      toast.error(messageOf(err, "Scan failed"));
-    } finally {
-      setScanning(false);
     }
   }
 
@@ -86,30 +74,31 @@ export function RepositoriesPage() {
     <section>
       <PageHeader
         title="Repositories"
-        description="Choose what ExoKortex watches. One GitHub repository is your portfolio."
+        description="Choose what to watch. One GitHub repository is your portfolio, where pull requests go."
         actions={
-          <div className="cluster">
-            {repos && repos.length > 0 ? <BuildPortfolioButton /> : null}
+          <>
+            {repos && repos.length > 0 ? (
+              <BuildPortfolioButton label="Fill portfolio from sources" />
+            ) : null}
             <Button
               variant="primary"
               icon={RefreshCw}
-              loading={scanning}
+              loading={starting || running !== null}
               disabled={!repos || repos.length === 0}
-              onClick={() => void scan()}
+              onClick={() => void startScan()}
             >
-              Scan now
+              {running ? "Scanning" : "Scan now"}
             </Button>
-          </div>
+          </>
         }
       />
       {repos === null ? (
-        <SkeletonCards count={4} height={64} />
+        <SkeletonRows count={4} height={72} />
       ) : repos.length === 0 ? (
         <EmptyState
-          icon={FolderGit2}
           title="No repositories yet"
           action={
-            <ButtonLink to="/connections" variant="primary" icon={Plug}>
+            <ButtonLink to="/connections" variant="primary">
               Connect a source
             </ButtonLink>
           }
@@ -125,9 +114,9 @@ export function RepositoriesPage() {
               onChange={setFilter}
               options={[
                 { value: "ALL", label: `All ${repos.length}` },
-                { value: "SOURCE", label: `Source ${count("SOURCE")}` },
+                { value: "SOURCE", label: `Watched ${count("SOURCE")}` },
                 { value: "PORTFOLIO", label: `Portfolio ${count("PORTFOLIO")}` },
-                { value: "EXCLUDED", label: `Excluded ${count("EXCLUDED")}` },
+                { value: "EXCLUDED", label: `Ignored ${count("EXCLUDED")}` },
               ]}
             />
             <label className="search">
@@ -141,17 +130,20 @@ export function RepositoriesPage() {
             </label>
           </div>
           {visible.length === 0 ? (
-            <EmptyState icon={Search} title="No matches">
-              No repositories match this filter.
+            <EmptyState title="No matches">
+              No repositories match. Clear the search or choose another filter.
             </EmptyState>
           ) : (
-            <AnimatedList key={filter} className="card table-card">
+            <ul className="card rows">
               {visible.map((repo) => (
-                <AnimatedItem key={repo.id}>
-                  <RepoRow repo={repo} onRole={(role) => void setRole(repo, role)} onSaved={load} />
-                </AnimatedItem>
+                <RepoRow
+                  key={repo.id}
+                  repo={repo}
+                  onRole={(role) => void setRole(repo, role)}
+                  onSaved={load}
+                />
               ))}
-            </AnimatedList>
+            </ul>
           )}
         </>
       )}
@@ -168,46 +160,39 @@ function RepoRow({
   onRole: (role: Role) => void;
   onSaved: () => Promise<void>;
 }) {
-  const meta = providerMeta(repo.provider);
-  const Icon = meta.icon;
   const github = !repo.provider || repo.provider === "github";
   const options: SegmentOption<Role>[] = [
-    { value: "SOURCE", label: "Source" },
+    { value: "SOURCE", label: "Watch" },
     ...(github ? [{ value: "PORTFOLIO" as const, label: "Portfolio" }] : []),
-    { value: "EXCLUDED", label: "Excluded" },
+    { value: "EXCLUDED", label: "Ignore" },
   ];
 
   return (
-    <motion.div
-      layout="position"
-      className="repo-row"
-      style={{ opacity: repo.role === "EXCLUDED" ? 0.6 : 1 }}
-    >
-      <div className="repo-name">
-        <span className="provider-icon" title={meta.label}>
-          <Icon size={16} />
-        </span>
-        <div style={{ minWidth: 0 }}>
-          <a href={repo.url} target="_blank" rel="noreferrer" title={repo.name}>
-            {repo.name}
-          </a>
-          <div className="subtle mono">{repo.lastRevision?.slice(0, 7) ?? "not scanned yet"}</div>
-        </div>
-      </div>
-      <div className="repo-meta">
-        {repo.role === "PORTFOLIO" ? (
-          <BranchForm repo={repo} onSaved={onSaved} />
-        ) : (
-          <span className="mono">{repo.defaultBranch ?? ""}</span>
-        )}
+    <li className={`row repo${repo.role === "EXCLUDED" ? " repo-off" : ""}`}>
+      <Frame name={repo.name} size="sm" />
+      <div className="row-main">
+        <a className="row-title link-quiet" href={repo.url} target="_blank" rel="noreferrer">
+          {repo.name}
+        </a>
+        <p className="muted">
+          {providerMeta(repo.provider).label}.{" "}
+          {repo.lastRevision ? (
+            <>
+              Last seen at <span className="mono">{repo.lastRevision.slice(0, 7)}</span>
+            </>
+          ) : (
+            "Not scanned yet"
+          )}
+        </p>
+        {repo.role === "PORTFOLIO" ? <BranchForm repo={repo} onSaved={onSaved} /> : null}
       </div>
       <Segmented
-        label={`${repo.name} role`}
+        label={`What to do with ${repo.name}`}
         value={repo.role as Role}
         onChange={onRole}
         options={options}
       />
-    </motion.div>
+    </li>
   );
 }
 
@@ -237,9 +222,9 @@ function BranchForm({ repo, onSaved }: { repo: RepositoryRow; onSaved: () => Pro
 
   return (
     <form className="branch-form" onSubmit={(event) => void save(event)}>
+      <label htmlFor={`branch-${repo.id}`}>Pull requests go to branch</label>
       <Input
-        aria-label={`${repo.name} portfolio branch`}
-        title="Portfolio pull requests target this branch"
+        id={`branch-${repo.id}`}
         value={branch}
         onChange={(event) => setBranch(event.target.value)}
       />
@@ -253,16 +238,6 @@ function BranchForm({ repo, onSaved }: { repo: RepositoryRow; onSaved: () => Pro
           disabled={saving || !branch.trim()}
         />
       ) : null}
-      <a
-        className="btn btn-ghost btn-sm btn-icon"
-        href={repo.url}
-        target="_blank"
-        rel="noreferrer"
-        aria-label="Open repository"
-        title="Open repository"
-      >
-        <ExternalLink size={14} />
-      </a>
     </form>
   );
 }

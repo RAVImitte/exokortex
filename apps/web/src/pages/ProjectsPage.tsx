@@ -1,77 +1,66 @@
-import { FolderKanban, Inbox } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, messageOf } from "../api/client.js";
 import type { ProjectRow } from "../api/types.js";
-import { AnimatedCell, AnimatedGrid } from "../ui/AnimatedList.js";
-import { Badge } from "../ui/Badge.js";
-import { ButtonLink } from "../ui/Button.js";
+import { Button, ButtonLink } from "../ui/Button.js";
 import { EmptyState } from "../ui/EmptyState.js";
+import { Frame } from "../ui/Film.js";
 import { PageHeader } from "../ui/PageHeader.js";
-import { Skeleton } from "../ui/Skeleton.js";
-import { useToast } from "../ui/Toast.js";
+import { SkeletonRows } from "../ui/Skeleton.js";
 
 export function ProjectsPage() {
   const [projects, setProjects] = useState<ProjectRow[] | null>(null);
-  const toast = useToast();
+  const [error, setError] = useState("");
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api<{ projects: ProjectRow[] }>("/api/projects")
-      .then((body) => setProjects(body.projects))
-      .catch((err: unknown) => {
-        setProjects([]);
-        toast.error(messageOf(err, "Failed to load projects"));
-      });
-  }, [toast]);
+      .then((body) => {
+        setProjects(body.projects);
+        setError("");
+      })
+      .catch((err: unknown) => setError(messageOf(err, "Could not load your projects")));
+  }, []);
+
+  useEffect(load, [load]);
 
   return (
-    <section>
+    <>
       <PageHeader
         title="Projects"
-        description="The projects your portfolio shows. New ones arrive after you approve them."
+        description="The projects you have approved. New changes are compared with this list."
       />
-      {projects === null ? (
-        <div className="project-grid">
-          {Array.from({ length: 3 }, (_, index) => (
-            <Skeleton key={index} height={140} radius={14} />
-          ))}
+      {error ? (
+        <div className="notice notice-danger" role="alert">
+          <p>{error}</p>
+          <Button size="sm" onClick={load}>
+            Try again
+          </Button>
         </div>
+      ) : projects === null ? (
+        <SkeletonRows />
       ) : projects.length === 0 ? (
         <EmptyState
-          icon={FolderKanban}
-          title="No portfolio projects yet"
-          action={
-            <ButtonLink to="/approvals" icon={Inbox}>
-              Open approvals
-            </ButtonLink>
-          }
+          title="No projects yet"
+          action={<ButtonLink to="/approvals">Open approvals</ButtonLink>}
         >
-          A project appears here after Curator proposes it and you approve it.
+          Approve a new project and it is added here. Projects that were already on your portfolio
+          before ExoKortex are not listed.
         </EmptyState>
       ) : (
-        <AnimatedGrid className="project-grid">
+        <ul className="card rows">
           {projects.map((project) => (
-            <AnimatedCell key={project.id}>
-              <article className="card card-interactive project-card">
-                <div className="spread">
-                  <h3>{project.name}</h3>
-                  <Badge>{project.status}</Badge>
-                </div>
-                <span className="subtle mono">{project.slug}</span>
-                {project.description ? <p>{project.description}</p> : null}
+            <li key={project.id} className="row">
+              <Frame name={project.slug} size="sm" />
+              <div className="row-main">
+                <h2 className="row-title">{project.name}</h2>
+                <p>{project.description ?? "No description yet."}</p>
                 {project.technologies.length > 0 ? (
-                  <div className="cluster">
-                    {project.technologies.map((tech) => (
-                      <span key={tech} className="chip">
-                        {tech}
-                      </span>
-                    ))}
-                  </div>
+                  <p className="muted">Built with {project.technologies.join(", ")}</p>
                 ) : null}
-              </article>
-            </AnimatedCell>
+              </div>
+            </li>
           ))}
-        </AnimatedGrid>
+        </ul>
       )}
-    </section>
+    </>
   );
 }

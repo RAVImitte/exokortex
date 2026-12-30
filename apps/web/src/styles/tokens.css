@@ -1,108 +1,114 @@
+@font-face {
+  font-family: "Familjen Grotesk";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../fonts/familjen-grotesk-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Familjen Grotesk";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../fonts/familjen-grotesk-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
-  --font-sans: "Instrument Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-display: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Palatino, serif;
-  --font-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+  --font-sans: "Familjen Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, ui-monospace, monospace;
 
-  --cherry: #16110f;
-  --blush: #f0e6df;
-  --lime: #c6ef4d;
-  --ink: #1a1513;
-  --canvas: #f3eee8;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.1875rem;
+  --text-xl: 1.4375rem;
+  --text-2xl: 2.125rem;
 
-  --text-xs: 0.75rem;
-  --text-sm: 0.8125rem;
-  --text-md: 0.875rem;
-  --text-base: 0.9375rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.5rem;
-  --text-2xl: 2rem;
-
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-10: 40px;
-
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
+  --radius: 4px;
+  --radius-md: 8px;
   --radius-full: 999px;
 
-  --sidebar-width: 248px;
+  --rail-width: 252px;
   --content-width: 1080px;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --duration-fast: 120ms;
-  --duration-base: 200ms;
+  --fast: 140ms;
+
+  --layer-rail: 10;
+  --layer-toast: 60;
 }
 
+/* The light table, switched on. */
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: var(--canvas);
-  --bg-elevated: #fffcf8;
-  --bg-sunken: #e9e1d8;
-  --bg-hover: #ebe4dc;
-  --border: #ddd3c9;
-  --border-strong: #c4b6aa;
-  --text: var(--ink);
-  --text-muted: #5c534e;
-  --text-subtle: #746a64;
-  --accent: var(--lime);
-  --accent-hover: #d4f56a;
-  --accent-soft: #e7f6b8;
-  --accent-text: var(--ink);
-  --success: #2f5a38;
-  --success-soft: #e3efe4;
-  --warning: #7a4a16;
-  --warning-soft: #f3e2c8;
-  --danger: #8d2f3a;
-  --danger-soft: #f4d9dc;
-  --info: #3d4a46;
-  --info-soft: #e6ece9;
-  --rail: var(--cherry);
-  --rail-text: var(--blush);
-  --rail-muted: #b7a79e;
-  --rail-line: #2c2420;
-  --shadow-sm: 0 1px 2px rgb(22 17 15 / 0.06);
-  --shadow-md: 0 10px 28px rgb(22 17 15 / 0.1);
-  --shadow-lg: 0 24px 48px rgb(22 17 15 / 0.16);
-  --overlay: rgb(22 17 15 / 0.48);
+  --table: #dfe7ea;
+  --glass: #f3f7f8;
+  --glass-dim: #d2dce0;
+  --glass-hover: #e6edf0;
+  --line: #b7c5cb;
+  --line-strong: #6d808a;
+  --text: #0f1112;
+  --text-muted: #3b474d;
+  --text-subtle: #4d5c64;
+  --film: #0f1112;
+  --film-raised: #212528;
+  --film-text: #eef3f5;
+  --film-muted: #a7b4ba;
+  --grease: #f0432a;
+  --grease-hover: #ff5a42;
+  --grease-ink: #140302;
+  --grease-text: #a5200c;
+  --grease-soft: #fbdcd5;
+  --solid: #0f1112;
+  --solid-hover: #2b3135;
+  --solid-text: #f3f7f8;
+  --success: #17553a;
+  --success-soft: #c8e2d3;
+  --warning: #6e4300;
+  --warning-soft: #f4dfb2;
+  --danger: #8a1a3d;
+  --danger-soft: #f3d5de;
+  --shadow: 0 14px 28px rgb(20 40 50 / 0.18);
+  --overlay: rgb(15 25 30 / 0.55);
 }
 
+/* The same table with the light turned down. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: var(--cherry);
-  --bg-elevated: #2f2723;
-  --bg-sunken: #100d0b;
-  --bg-hover: #3a302b;
-  --border: #463a34;
-  --border-strong: #5c4c44;
-  --text: var(--blush);
-  --text-muted: #c4b4ab;
-  --text-subtle: #a89890;
-  --accent: var(--lime);
-  --accent-hover: #d4f56a;
-  --accent-soft: #2a3314;
-  --accent-text: var(--ink);
-  --success: #c5d7a8;
-  --success-soft: #1c2818;
-  --warning: #e2c08a;
-  --warning-soft: #2c2114;
-  --danger: #f0a8a4;
-  --danger-soft: #2c1618;
-  --info: #c9d4d0;
-  --info-soft: #1a2220;
-  --rail: #100d0b;
-  --rail-text: var(--blush);
-  --rail-muted: #b7a79e;
-  --rail-line: #2a221e;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.28);
-  --shadow-md: 0 12px 28px rgb(0 0 0 / 0.32);
-  --shadow-lg: 0 24px 48px rgb(0 0 0 / 0.42);
-  --overlay: rgb(8 6 5 / 0.72);
+  --table: #15191b;
+  --glass: #1f2528;
+  --glass-dim: #0e1112;
+  --glass-hover: #2a3236;
+  --line: #364146;
+  --line-strong: #74868f;
+  --text: #e8eff1;
+  --text-muted: #b7c3c8;
+  --text-subtle: #9babb2;
+  --film: #050606;
+  --film-raised: #1a1e20;
+  --film-text: #eef3f5;
+  --film-muted: #a7b4ba;
+  --grease: #ff5a42;
+  --grease-hover: #ff7561;
+  --grease-ink: #140302;
+  --grease-text: #ff9684;
+  --grease-soft: #3d1a14;
+  --solid: #e8eff1;
+  --solid-hover: #ffffff;
+  --solid-text: #0f1112;
+  --success: #93d3b1;
+  --success-soft: #173427;
+  --warning: #efc67a;
+  --warning-soft: #372a11;
+  --danger: #f5a0b8;
+  --danger-soft: #3b1825;
+  --shadow: 0 14px 28px rgb(0 0 0 / 0.45);
+  --overlay: rgb(0 0 0 / 0.7);
 }

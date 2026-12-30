@@ -27,7 +27,9 @@ export function Field({
       </label>
       {children(id)}
       {error ? (
-        <span className="error-text">{error}</span>
+        <span className="error-text" role="alert">
+          {error}
+        </span>
       ) : hint ? (
         <span className="field-hint">{hint}</span>
       ) : null}

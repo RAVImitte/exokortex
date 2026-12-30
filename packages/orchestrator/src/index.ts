@@ -33,5 +33,13 @@ export {
   templateContractFromMarker,
   type PortfolioProfileDraft,
 } from "./portfolio.js";
-export { portfolioSeedFiles, projectFromSource } from "./portfolio-seed.js";
+export {
+  isSampleProfile,
+  portfolioSeedFiles,
+  projectFromSource,
+  starterProfile,
+  starterProfilePath,
+  starterProjectPath,
+  type StarterProfile,
+} from "./portfolio-seed.js";
 export { runUserScan, scanRepositories, type ScanSummary } from "./scan.js";

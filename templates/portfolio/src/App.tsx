@@ -12,11 +12,27 @@ function firstName(): string {
   return profile.name.split(" ")[0] || profile.name;
 }
 
+function ContactButton() {
+  const link = profile.links[0];
+  if (profile.email) {
+    return (
+      <a className="button" href={mailHref()}>
+        Write to {firstName()}
+      </a>
+    );
+  }
+  return link ? (
+    <a className="button" href={link.href}>
+      {link.label}
+    </a>
+  ) : null;
+}
+
 function ProjectDetail({ project }: { project: ProjectFile }) {
   return (
     <div className="detail-body">
       <p>{project.summary}</p>
-      <p className="stack">{project.stack.join(", ")}</p>
+      {project.stack.length > 0 ? <p className="stack">{project.stack.join(", ")}</p> : null}
       <a className="button" href={project.sourceUrl}>
         View the source
       </a>
@@ -44,14 +60,12 @@ function Home() {
       <header className="hero" id="top">
         <nav className="nav" aria-label="Page">
           <a href="/#work">The work</a>
-          <a href="/#write">Write</a>
+          <a href="/#contact">Contact</a>
         </nav>
         <h1>{profile.name}</h1>
-        <p className="role">{profile.role}</p>
-        <p className="bio">{profile.bio}</p>
-        <a className="button" href={mailHref()}>
-          Write to {firstName()}
-        </a>
+        {profile.role ? <p className="role">{profile.role}</p> : null}
+        {profile.bio ? <p className="bio">{profile.bio}</p> : null}
+        <ContactButton />
       </header>
       <section className="work" id="work">
         <h2>The work</h2>
@@ -93,18 +107,16 @@ function Home() {
           </div>
         )}
       </section>
-      <section className="write" id="write">
-        <h2>Write</h2>
-        <p>{profile.location}</p>
-        <a href={mailHref()}>{profile.email}</a>
+      <section className="write" id="contact">
+        <h2>Contact</h2>
+        {profile.location ? <p>{profile.location}</p> : null}
+        {profile.email ? <a href={mailHref()}>{profile.email}</a> : null}
         {profile.links.map((link) => (
           <a key={link.href} href={link.href}>
             {link.label}
           </a>
         ))}
-        <a className="button" href={mailHref()}>
-          Write to {firstName()}
-        </a>
+        {profile.email ? <ContactButton /> : null}
       </section>
       <Footer />
     </>
@@ -138,9 +150,9 @@ function Footer() {
       <p>{profile.name}</p>
       <nav aria-label="Footer">
         <a href="/#work">The work</a>
-        <a href="/#write">Write</a>
+        <a href="/#contact">Contact</a>
       </nav>
-      <p className="year">2026</p>
+      <p className="year">{new Date().getFullYear()}</p>
     </footer>
   );
 }

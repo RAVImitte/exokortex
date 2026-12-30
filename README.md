@@ -32,7 +32,7 @@ New to it? Read the [user guide](docs/user-guide.md).
 ## Features
 
 - Sources: GitHub repositories, Hugging Face models, datasets, and spaces, Kaggle datasets and notebooks, and Google Colab notebooks.
-- Bring your own model: any OpenAI-compatible API, with presets for OpenAI, OpenRouter, and Groq.
+- Bring your own model: any OpenAI-compatible API, with presets for OpenAI, Claude, OpenRouter, and Groq.
 - Human in the loop: new and updated projects wait for your approval. Nothing merges by itself.
 - Pull requests only: changes reach your portfolio as a normal pull request on the branch your site deploys from.
 - Scheduled scans (weekly, every 2 weeks, or monthly) plus instant scans on GitHub push.

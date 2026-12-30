@@ -1,0 +1,149 @@
+/* A strip of film. The sprocket holes are cut from the film, so they show the table behind it. */
+.strip {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.strip::-webkit-scrollbar {
+  display: none;
+}
+
+.strip-film {
+  --hole: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='14'%3E%3Crect x='9' width='14' height='14' rx='2.5'/%3E%3C/svg%3E");
+  position: relative;
+  display: flex;
+  gap: 12px;
+  width: max-content;
+  min-width: 100%;
+  padding: 32px 20px;
+  background: var(--film);
+  color: var(--film-text);
+}
+
+.strip-film::before,
+.strip-film::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 14px;
+  background: var(--table);
+  mask: var(--hole) repeat-x 0 0 / 32px 14px;
+}
+
+.strip-film::before {
+  top: 9px;
+}
+
+.strip-film::after {
+  bottom: 9px;
+}
+
+.frame {
+  --frame-w: 224px;
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  width: var(--frame-w);
+  aspect-ratio: 3 / 2;
+  background: var(--tone);
+  color: var(--tone-text, #fff);
+  text-align: left;
+}
+
+.frame-art {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 72%;
+  overflow: hidden;
+  color: var(--tone-art);
+}
+
+.frame-label {
+  grid-row: 2;
+  position: relative;
+  min-width: 0;
+  padding: 8px 14px 11px;
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.frame-label > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frame-label small {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.frame-sm {
+  --frame-w: 84px;
+}
+
+.frame-sm .frame-art {
+  height: 100%;
+}
+
+.frame-blank {
+  background: var(--film-raised);
+  color: var(--film-muted);
+}
+
+a.frame,
+button.frame {
+  border: 0;
+  padding: 0;
+  transition: filter var(--fast) var(--ease-out);
+}
+
+a.frame:hover,
+button.frame:hover {
+  filter: brightness(1.14);
+}
+
+/* Grease pencil. Red marks only ever mean a person's decision. */
+.mark {
+  position: absolute;
+  z-index: 1;
+  inset: -9% -6%;
+  width: 112%;
+  height: 118%;
+  overflow: visible;
+  color: var(--grease);
+  pointer-events: none;
+}
+
+.mark path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 6.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.frame-sm .mark path {
+  stroke-width: 12;
+}
+
+.mark-draw path {
+  stroke-dasharray: 1;
+  animation: draw 620ms var(--ease-out) both;
+}
+
+.mark-draw path + path {
+  animation-delay: 220ms;
+  animation-duration: 320ms;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}

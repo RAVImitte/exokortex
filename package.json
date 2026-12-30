@@ -11,6 +11,7 @@
   },
   "scripts": {
     "setup": "node scripts/setup.ts",
+    "template": "node scripts/template-scaffold.ts && prettier --write packages/orchestrator/src/template-scaffold.ts",
     "dev": "pnpm --parallel --filter @exokortex/worker --filter @exokortex/web dev",
     "test": "vitest run",
     "test:watch": "vitest",

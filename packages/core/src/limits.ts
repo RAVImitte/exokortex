@@ -8,6 +8,7 @@ export function isScanFrequency(value: string): value is ScanFrequency {
 export const limits = {
   maxRepositories: 100,
   maxPortfolioProjects: 200,
+  maxLlmKeys: 10,
   maxCuratorFollowups: 5,
   maxEngineerAttempts: 2,
   scoutAttempts: 3,

@@ -61,6 +61,8 @@ export interface JobRecord {
   nextRunAt: string | null;
   lockedAt: string | null;
   lastError: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface WorkflowRecord {
@@ -75,6 +77,10 @@ export interface LlmConfigRecord {
   provider: string;
   baseUrl: string;
   model: string;
+  /** Masked form only, such as sk-…a1b2. Null for keys saved before hints existed. */
+  keyHint: string | null;
+  active: boolean;
   keyVersion: number;
+  createdAt: string;
   updatedAt: string;
 }

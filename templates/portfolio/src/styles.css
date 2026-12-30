@@ -391,3 +391,8 @@ a {
     text-align: left;
   }
 }
+
+/* The project name already shows the technologies on small screens. */
+.inline-detail .stack {
+  display: none;
+}

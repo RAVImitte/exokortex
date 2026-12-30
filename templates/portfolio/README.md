@@ -7,15 +7,17 @@ A built-in portfolio for someone who does not already have one. If they do, they
 `exokortex.json` points at `src/content/projects/{slug}.json`. Those four fields are the ones a repository usually has, and they are the ones ExoKortex updates:
 
 - `title` is the repository name.
-- `summary` is what that repository says it is. The analyst reads `README.md`, and `package.json`, `pyproject.toml`, or `Cargo.toml` when those exist.
-- `stack` is the technologies named in those files.
+- `summary` is the description on GitHub, or the first paragraph of `README.md`.
+- `stack` is the main language GitHub detects and the frameworks in `package.json`. It stays empty when neither is known.
 - `sourceUrl` is the repository URL.
 
 Any other key you add stays. The engineer does not invent a picture.
 
-`src/data/profile.json` is the person: name, role, bio, location, email, and links. ExoKortex does not write this file.
+`src/data/profile.json` is the person: name, role, bio, location, email, and links. When ExoKortex creates the site, it copies what your public GitHub profile shows. After that the file is yours to edit. Empty fields are not shown.
 
 ## Use it
+
+**Fill portfolio from sources** in ExoKortex does steps 1 to 3 for you.
 
 1. Copy this folder into its own GitHub repository.
 2. Replace the sample person in `src/data/profile.json`. Delete the sample projects in `src/content/projects/`.

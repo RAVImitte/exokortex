@@ -2,6 +2,12 @@ import { newId, nowIso } from "@exokortex/shared";
 import { toChangeEvent, type ChangeEventRow } from "../rows.js";
 import type { ChangeEventRecord } from "../types.js";
 
+export interface ChangeDetail extends ChangeEventRecord {
+  repositoryName: string;
+  curatorJson: string | null;
+  approvalStatus: string | null;
+}
+
 export class ChangeEventRepository {
   constructor(private readonly db: D1Database) {}
 
@@ -118,6 +124,38 @@ export class ChangeEventRepository {
       );
     const rows = await statement.all<ChangeEventRow>();
     return rows.results.map(toChangeEvent);
+  }
+
+  /** Changes with the repository name, what Curator decided and what the user answered. */
+  async listDetailed(userId: string, limit = 50): Promise<ChangeDetail[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT c.*, r.name AS repository_name,
+                (SELECT g.output_json FROM agent_runs g
+                 WHERE g.change_event_id = c.id AND g.user_id = c.user_id
+                   AND g.agent_name = 'curator' AND g.status = 'completed'
+                 ORDER BY g.completed_at DESC LIMIT 1) AS curator_json,
+                (SELECT a.status FROM approvals a
+                 WHERE a.change_event_id = c.id AND a.user_id = c.user_id
+                 ORDER BY a.created_at DESC LIMIT 1) AS approval_status
+         FROM change_events c
+         JOIN repositories r ON r.id = c.repository_id AND r.user_id = c.user_id
+         WHERE c.user_id = ? ORDER BY c.created_at DESC LIMIT ?`,
+      )
+      .bind(userId, limit)
+      .all<
+        ChangeEventRow & {
+          repository_name: string;
+          curator_json: string | null;
+          approval_status: string | null;
+        }
+      >();
+    return rows.results.map((row) => ({
+      ...toChangeEvent(row),
+      repositoryName: row.repository_name,
+      curatorJson: row.curator_json,
+      approvalStatus: row.approval_status,
+    }));
   }
 
   async list(userId: string, limit = 50): Promise<ChangeEventRecord[]> {

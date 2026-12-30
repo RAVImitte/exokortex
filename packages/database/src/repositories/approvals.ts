@@ -26,6 +26,45 @@ export interface ApprovalRecord {
   createdAt: string;
 }
 
+/** An approval with everything a person needs to decide on it. */
+export interface ApprovalDetail extends ApprovalRecord {
+  resolvedAt: string | null;
+  change: {
+    repositoryName: string;
+    repositoryUrl: string;
+    provider: string;
+    fromRevision: string;
+    toRevision: string;
+    summary: string | null;
+    significance: string | null;
+  } | null;
+  project: { name: string; description: string | null; technologiesJson: string } | null;
+  scoutJson: string | null;
+  analystJson: string | null;
+}
+
+interface ApprovalDetailRow extends ApprovalRow {
+  resolved_at: string | null;
+  repository_name: string | null;
+  repository_url: string | null;
+  provider: string | null;
+  from_revision: string | null;
+  to_revision: string | null;
+  summary: string | null;
+  significance: string | null;
+  project_name: string | null;
+  project_description: string | null;
+  project_technologies: string | null;
+  scout_json: string | null;
+  analyst_json: string | null;
+}
+
+const latestRun = (agent: "scout" | "analyst") =>
+  `(SELECT output_json FROM agent_runs r
+    WHERE r.change_event_id = c.id AND r.user_id = a.user_id
+      AND r.agent_name = '${agent}' AND r.status = 'completed'
+    ORDER BY r.completed_at DESC LIMIT 1)`;
+
 function toApproval(row: ApprovalRow): ApprovalRecord {
   return {
     id: row.id,
@@ -120,6 +159,52 @@ export class ApprovalRepository {
       .bind(userId)
       .all<ApprovalRow>();
     return rows.results.map(toApproval);
+  }
+
+  /** Pending approvals come first, so older ones still waiting are never cut off by the limit. */
+  async listDetailed(userId: string): Promise<ApprovalDetail[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT a.*, repo.name AS repository_name, repo.url AS repository_url, n.provider,
+                c.from_revision, c.to_revision, c.summary, c.significance,
+                p.name AS project_name, p.description AS project_description,
+                p.technologies_json AS project_technologies,
+                ${latestRun("scout")} AS scout_json, ${latestRun("analyst")} AS analyst_json
+         FROM approvals a
+         LEFT JOIN change_events c ON c.id = a.change_event_id AND c.user_id = a.user_id
+         LEFT JOIN repositories repo ON repo.id = c.repository_id AND repo.user_id = a.user_id
+         LEFT JOIN connections n ON n.id = repo.connection_id
+         LEFT JOIN portfolio_projects p ON p.id = a.project_id AND p.user_id = a.user_id
+         WHERE a.user_id = ?
+         ORDER BY a.status = 'pending' DESC, a.created_at DESC LIMIT 50`,
+      )
+      .bind(userId)
+      .all<ApprovalDetailRow>();
+    return rows.results.map((row) => ({
+      ...toApproval(row),
+      resolvedAt: row.resolved_at,
+      change:
+        row.repository_name && row.from_revision && row.to_revision
+          ? {
+              repositoryName: row.repository_name,
+              repositoryUrl: row.repository_url ?? "",
+              provider: row.provider ?? "github",
+              fromRevision: row.from_revision,
+              toRevision: row.to_revision,
+              summary: row.summary,
+              significance: row.significance,
+            }
+          : null,
+      project: row.project_name
+        ? {
+            name: row.project_name,
+            description: row.project_description,
+            technologiesJson: row.project_technologies ?? "[]",
+          }
+        : null,
+      scoutJson: row.scout_json,
+      analystJson: row.analyst_json,
+    }));
   }
 
   async listApprovedWithoutPullRequest(

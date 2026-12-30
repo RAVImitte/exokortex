@@ -165,13 +165,15 @@ describe("database and job recovery", () => {
       }),
     });
     const key = btoa("x".repeat(32));
-    await db.llm.save({
+    await db.llm.create({
       userId: user.id,
       provider: "test",
       baseUrl: "https://llm.example/v1",
       model: "test",
       encryptedApiKey: await encryptString(await importAesKey(key), "test-key"),
+      keyHint: "…",
       keyVersion: 1,
+      activate: true,
     });
     const generate = vi.fn(
       async () =>

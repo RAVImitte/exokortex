@@ -1,31 +1,32 @@
-import type { LucideIcon } from "lucide-react";
-import { motion } from "motion/react";
 import type { ReactNode } from "react";
+import { BlankFrame } from "./Film.js";
 
 export function EmptyState({
-  icon: Icon,
   title,
   children,
   action,
 }: {
-  icon: LucideIcon;
   title: string;
   children?: ReactNode;
   action?: ReactNode;
 }) {
   return (
-    <motion.div
-      className="empty"
-      initial={{ opacity: 0, scale: 0.98 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-    >
-      <span className="empty-icon">
-        <Icon size={22} />
-      </span>
-      <h3>{title}</h3>
-      {children ? <p>{children}</p> : null}
-      {action}
-    </motion.div>
+    <div className="empty">
+      <div className="empty-film" aria-hidden="true">
+        <div className="strip-film">
+          <BlankFrame />
+          <BlankFrame />
+          <BlankFrame />
+          <BlankFrame />
+          <BlankFrame />
+          <BlankFrame />
+        </div>
+      </div>
+      <div className="empty-body">
+        <h2>{title}</h2>
+        {children ? <p>{children}</p> : null}
+        {action ? <div className="cluster">{action}</div> : null}
+      </div>
+    </div>
   );
 }

@@ -74,9 +74,10 @@ export function caseStudyContent(project: {
   const slug = caseStudySlug(project.slug);
   const title = project.name.trim() || slug;
   const purpose = prose(project.description) || `${title} is a software project.`;
-  const stack = project.technologies.map((item) => item.trim()).filter(Boolean);
-  if (stack.length === 0) stack.push("TypeScript");
-  const stackLine = stack.join(", ");
+  const known = project.technologies.map((item) => item.trim()).filter(Boolean);
+  // The case-study format needs an entry, so say that nothing is known instead of guessing.
+  const stack = known.length > 0 ? known : ["Not recorded"];
+  const stackLine = known.length > 0 ? known.join(", ") : "technologies that are not recorded yet";
   const built =
     prose(project.architecture) && prose(project.architecture) !== purpose
       ? prose(project.architecture)
@@ -184,8 +185,7 @@ export function templateProjectContent(
         (item): item is string => typeof item === "string" && item.trim().length > 0,
       )
     : [];
-  const stack =
-    incoming.length > 0 ? incoming : priorStack.length > 0 ? priorStack : ["TypeScript"];
+  const stack = incoming.length > 0 ? incoming : priorStack;
   const incomingUrl = project.sourceUrl.trim();
   const priorUrl = typeof prior.sourceUrl === "string" ? prior.sourceUrl : "";
   const document = {

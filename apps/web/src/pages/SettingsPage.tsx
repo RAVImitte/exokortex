@@ -1,10 +1,9 @@
-import { Monitor, Moon, Save, Sun, Trash } from "lucide-react";
+import { Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, messageOf } from "../api/client.js";
 import type { Me } from "../api/types.js";
 import { useTheme } from "../theme.js";
 import { Button } from "../ui/Button.js";
-import { ColorFields } from "../ui/ColorLab.js";
 import { Card } from "../ui/Card.js";
 import { ConfirmDialog } from "../ui/ConfirmDialog.js";
 import { Field, Select } from "../ui/Field.js";
@@ -66,11 +65,11 @@ export function SettingsPage() {
 
   return (
     <section>
-      <PageHeader title="Settings" description="Scanning schedule, appearance, and your account." />
+      <PageHeader title="Settings" description="When to scan, how it looks, and your account." />
       <div className="settings-section">
         <div>
           <h2>Scanning</h2>
-          <p>How often ExoKortex checks your sources for new revisions.</p>
+          <p>How often to look for new work. A push to GitHub can start a scan sooner.</p>
         </div>
         <Card>
           {me === null ? (
@@ -111,7 +110,7 @@ export function SettingsPage() {
                 )}
               </Field>
               <div>
-                <Button type="submit" variant="primary" icon={Save} loading={saving}>
+                <Button type="submit" variant="primary" loading={saving}>
                   Save
                 </Button>
               </div>
@@ -122,22 +121,19 @@ export function SettingsPage() {
       <div className="settings-section">
         <div>
           <h2>Appearance</h2>
-          <p>System follows your operating system setting. Colors are saved in this browser.</p>
+          <p>System follows your device.</p>
         </div>
         <Card>
-          <div className="stack">
-            <Segmented
-              label="Theme"
-              value={choice}
-              onChange={setChoice}
-              options={[
-                { value: "system", label: "System", icon: Monitor },
-                { value: "light", label: "Light", icon: Sun },
-                { value: "dark", label: "Dark", icon: Moon },
-              ]}
-            />
-            <ColorFields />
-          </div>
+          <Segmented
+            label="Theme"
+            value={choice}
+            onChange={setChoice}
+            options={[
+              { value: "system", label: "System", icon: Monitor },
+              { value: "light", label: "Light", icon: Sun },
+              { value: "dark", label: "Dark", icon: Moon },
+            ]}
+          />
         </Card>
       </div>
       <div className="settings-section">
@@ -145,7 +141,7 @@ export function SettingsPage() {
           <h2>Account</h2>
           <p>{me?.email ?? ""}</p>
         </div>
-        <Card className="danger-zone">
+        <Card>
           <div className="stack">
             <div>
               <h3>Delete account data</h3>
@@ -155,7 +151,7 @@ export function SettingsPage() {
               </p>
             </div>
             <div>
-              <Button variant="danger" icon={Trash} onClick={() => setDeleting(true)}>
+              <Button variant="danger" onClick={() => setDeleting(true)}>
                 Delete account data
               </Button>
             </div>
@@ -166,12 +162,12 @@ export function SettingsPage() {
         open={deleting}
         title="Delete all account data?"
         confirmLabel="Delete everything"
-        danger
         requireText="delete"
         onClose={() => setDeleting(false)}
         onConfirm={deleteAccount}
       >
-        Every row that belongs to you is removed. Pull requests already opened on GitHub stay.
+        Your connections, keys, changes and projects are removed for good. Pull requests already on
+        GitHub stay.
       </ConfirmDialog>
     </section>
   );

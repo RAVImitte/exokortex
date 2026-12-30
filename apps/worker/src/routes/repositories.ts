@@ -5,6 +5,8 @@ import { forceAnalyzeKey, manualScanKey } from "@exokortex/jobs";
 import { AppError } from "@exokortex/shared";
 import type { Hono } from "hono";
 import { ensurePortfolioProfile } from "../engineer.js";
+import { explainFailure } from "../explain.js";
+import { parseJson } from "../http/json.js";
 import type { AppBindings } from "../http/types.js";
 import { enqueueCurate, enqueueScan, githubProvider, isScanProvider } from "../jobs.js";
 
@@ -13,6 +15,14 @@ function isBranchName(value: string): boolean {
   return (
     !value.startsWith("/") && !value.endsWith("/") && !value.includes("//") && !value.includes("..")
   );
+}
+
+function scanTrigger(key: string): "manual" | "scheduled" | "push" | "recheck" | "connected" {
+  if (key.startsWith("curate:") || key.includes(":force:")) return "recheck";
+  if (key.includes(":manual:")) return "manual";
+  if (key.includes(":scheduled:")) return "scheduled";
+  if (key.includes(":bootstrap:")) return "connected";
+  return "push";
 }
 
 export function registerRepositoryRoutes(app: Hono<AppBindings>): void {
@@ -110,26 +120,40 @@ export function registerRepositoryRoutes(app: Hono<AppBindings>): void {
     return c.json({ scans }, 202);
   });
 
-  app.get("/api/changes", async (c) => {
-    const db = new Database(c.env.DB);
-    const userId = c.get("userId");
-    const changes = await db.changes.list(userId);
-    const repos = await db.repos.list(userId);
-    const rows = await Promise.all(
-      changes.map(async (change) => {
-        const raw = await db.agents.latestOutput(userId, change.id, "curator");
-        let classification: string | null = null;
-        if (raw) {
-          const parsed = curatorClassification.safeParse(JSON.parse(raw));
-          classification = parsed.success ? parsed.data.classification : null;
-        }
+  app.get("/api/scans", async (c) => {
+    const runs = await new Database(c.env.DB).jobs.listRuns(c.get("userId"));
+    return c.json({
+      scans: runs.map((run) => {
+        const payload = JSON.parse(run.payloadJson) as { provider?: string };
         return {
-          ...change,
-          repositoryName: repos.find((repo) => repo.id === change.repositoryId)?.name ?? "",
-          classification,
+          id: run.id,
+          kind: run.type,
+          trigger: scanTrigger(run.idempotencyKey),
+          provider: run.type === "scan" ? (payload.provider ?? "github") : null,
+          status: run.status,
+          state: run.workflowState,
+          failedFrom: run.failedFrom,
+          attempts: run.attempts,
+          maxAttempts: run.maxAttempts,
+          retryAt: run.status === "pending" ? run.nextRunAt : null,
+          error: run.lastError ? explainFailure(run.lastError) : null,
+          createdAt: run.createdAt,
+          updatedAt: run.updatedAt,
         };
       }),
-    );
+    });
+  });
+
+  app.get("/api/changes", async (c) => {
+    const changes = await new Database(c.env.DB).changes.listDetailed(c.get("userId"));
+    const rows = changes.map(({ curatorJson, ...change }) => {
+      const parsed = curatorClassification.safeParse(parseJson(curatorJson));
+      return {
+        ...change,
+        classification: parsed.success ? parsed.data.classification : null,
+        reason: parsed.success ? parsed.data.reason : null,
+      };
+    });
     return c.json({ changes: rows });
   });
 

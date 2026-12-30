@@ -1,6 +1,5 @@
 import { LoaderCircle } from "lucide-react";
-import { motion } from "motion/react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { ActivityPage } from "./pages/ActivityPage.js";
 import { AiPage } from "./pages/AiPage.js";
 import { ApprovalsPage } from "./pages/ApprovalsPage.js";
@@ -19,27 +18,17 @@ export function Loading() {
 }
 
 export function AppRoutes() {
-  const location = useLocation();
   return (
-    <motion.div
-      key={location.pathname}
-      initial={{ y: 8 }}
-      animate={{ y: 0 }}
-      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-    >
-      <Routes location={location}>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="/login" element={<Navigate to="/dashboard" replace />} />
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/repositories" element={<RepositoriesPage />} />
-        <Route path="/connections" element={<ConnectionsPage />} />
-        <Route path="/activity" element={<ActivityPage />} />
-        <Route path="/ai" element={<AiPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/projects" element={<ProjectsPage />} />
-        <Route path="/approvals" element={<ApprovalsPage />} />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
-      </Routes>
-    </motion.div>
+    <Routes>
+      <Route path="/dashboard" element={<DashboardPage />} />
+      <Route path="/repositories" element={<RepositoriesPage />} />
+      <Route path="/connections" element={<ConnectionsPage />} />
+      <Route path="/activity" element={<ActivityPage />} />
+      <Route path="/ai" element={<AiPage />} />
+      <Route path="/settings" element={<SettingsPage />} />
+      <Route path="/projects" element={<ProjectsPage />} />
+      <Route path="/approvals" element={<ApprovalsPage />} />
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+    </Routes>
   );
 }

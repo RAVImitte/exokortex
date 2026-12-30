@@ -2,7 +2,7 @@ import { LoaderCircle, type LucideIcon } from "lucide-react";
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
 import { Link, type LinkProps } from "react-router-dom";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger" | "danger-ghost";
+type Variant = "primary" | "mark" | "secondary" | "ghost" | "danger" | "danger-ghost";
 type Size = "md" | "sm";
 
 interface Look {
@@ -46,6 +46,7 @@ export function Button({
       {...rest}
       type={type}
       disabled={disabled || loading}
+      aria-busy={loading || undefined}
       className={classes({ variant, size, block }, className)}
     >
       {content(icon, size, loading, children)}

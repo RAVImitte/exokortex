@@ -1,74 +1,77 @@
-import {
-  Check,
-  ExternalLink,
-  GitPullRequest,
-  Inbox,
-  LoaderCircle,
-  RefreshCw,
-  TriangleAlert,
-  X,
-} from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowUpRight, Circle, LoaderCircle, RefreshCw, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { api, messageOf } from "../api/client.js";
-import type { ApprovalRow } from "../api/types.js";
+import type { ApprovalRow, ProjectText } from "../api/types.js";
 import { useDashboard } from "../hooks/useDashboard.js";
 import { fullDate, relativeTime } from "../time.js";
-import { AnimatedItem, AnimatedList } from "../ui/AnimatedList.js";
-import { Badge, humanize } from "../ui/Badge.js";
-import { Button } from "../ui/Button.js";
+import { Badge } from "../ui/Badge.js";
+import { Button, ButtonAnchor, ButtonLink } from "../ui/Button.js";
 import { EmptyState } from "../ui/EmptyState.js";
+import { Frame } from "../ui/Film.js";
 import { PageHeader } from "../ui/PageHeader.js";
 import { Segmented } from "../ui/Segmented.js";
-import { SkeletonCards } from "../ui/Skeleton.js";
+import { SkeletonRows } from "../ui/Skeleton.js";
 import { useToast } from "../ui/Toast.js";
 
-type Filter = "pending" | "all";
+type Filter = "pending" | "decided";
+type Decision = "approved" | "rejected";
+
+interface Portfolio {
+  name: string;
+  branch: string;
+}
+
+const isOpening = (approval: ApprovalRow) =>
+  approval.engineerStatus === "pending" || approval.engineerStatus === "locked";
 
 export function ApprovalsPage() {
   const [approvals, setApprovals] = useState<ApprovalRow[] | null>(null);
+  const [portfolio, setPortfolio] = useState<Portfolio | null>(null);
+  const [error, setError] = useState("");
   const [filter, setFilter] = useState<Filter>("pending");
   const [busy, setBusy] = useState<string | null>(null);
+  // Decisions made in this visit stay in place, so the mark is seen and the list does not jump.
+  const [decidedNow, setDecidedNow] = useState<ReadonlySet<string>>(new Set());
   const timer = useRef<number | null>(null);
   const toast = useToast();
   const { refresh } = useDashboard();
 
-  async function load() {
-    const body = await api<{ approvals: ApprovalRow[] }>("/api/approvals");
-    setApprovals(body.approvals);
-    if (timer.current !== null) window.clearTimeout(timer.current);
-    const waiting = body.approvals.some(
-      (approval) =>
-        approval.status === "approved" &&
-        !pullRequestHref(approval.pullRequestUrl) &&
-        !approval.engineerError,
+  const load = useCallback(async () => {
+    const body = await api<{ approvals: ApprovalRow[]; portfolio: Portfolio | null }>(
+      "/api/approvals",
     );
-    timer.current = waiting
+    setApprovals(body.approvals);
+    setPortfolio(body.portfolio);
+    setError("");
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = body.approvals.some((item) => isOpening(item) && !item.engineerError)
       ? window.setTimeout(() => void load().catch(() => undefined), 3000)
       : null;
-  }
+  }, []);
+
+  const start = useCallback(() => {
+    load().catch((err: unknown) => setError(messageOf(err, "Could not load approvals")));
+  }, [load]);
 
   useEffect(() => {
-    load().catch((err: unknown) => {
-      setApprovals([]);
-      toast.error(messageOf(err, "Failed to load approvals"));
-    });
+    start();
     return () => {
       if (timer.current !== null) window.clearTimeout(timer.current);
     };
-  }, []);
+  }, [start]);
 
-  async function resolve(id: string, decision: "approved" | "rejected") {
+  async function resolve(id: string, decision: Decision) {
     setBusy(`${id}:${decision}`);
     try {
       await api(`/api/approvals/${id}/resolve`, {
         method: "POST",
         body: JSON.stringify({ decision }),
       });
-      toast.success(decision === "approved" ? "Approved." : "Rejected.");
+      setDecidedNow((current) => new Set(current).add(id));
       await Promise.all([load(), refresh()]);
     } catch (err) {
-      toast.error(messageOf(err, "Could not resolve the approval"));
+      toast.error(messageOf(err, "Your decision was not saved. Try again."));
     } finally {
       setBusy(null);
     }
@@ -78,7 +81,6 @@ export function ApprovalsPage() {
     setBusy(`${id}:retry`);
     try {
       await api(`/api/approvals/${id}/retry`, { method: "POST" });
-      toast.info("Trying the pull request again.");
       await load();
     } catch (err) {
       toast.error(messageOf(err, "Could not try the pull request again"));
@@ -87,135 +89,335 @@ export function ApprovalsPage() {
     }
   }
 
-  const pendingCount = approvals?.filter((item) => item.status === "pending").length ?? 0;
-  const visible = approvals?.filter((item) => filter === "all" || item.status === "pending") ?? [];
+  const waiting = approvals?.filter((item) => item.status === "pending") ?? [];
+  const visible =
+    approvals?.filter((item) =>
+      filter === "pending"
+        ? item.status === "pending" || decidedNow.has(item.id)
+        : item.status !== "pending",
+    ) ?? [];
 
   return (
-    <section>
+    <>
       <PageHeader
         title="Approvals"
-        description="Curator asks here before the portfolio changes. Approving the last item opens a pull request."
+        description="Each change here could go on your portfolio. Approve the ones that belong there."
         actions={
           <Segmented
-            label="Filter approvals"
+            label="Show"
             value={filter}
-            onChange={setFilter}
+            onChange={(next) => {
+              setFilter(next);
+              setDecidedNow(new Set());
+            }}
             options={[
-              { value: "pending", label: `Waiting (${pendingCount})` },
-              { value: "all", label: "All" },
+              { value: "pending", label: `Waiting ${waiting.length}` },
+              { value: "decided", label: "Decided" },
             ]}
           />
         }
       />
-      {approvals === null ? (
-        <SkeletonCards />
+      {waiting.length > 0 && !portfolio ? (
+        <div className="notice notice-warning">
+          <p>
+            Choose your portfolio repository before you approve. That is where the pull request
+            goes.
+          </p>
+          <ButtonLink to="/repositories" size="sm">
+            Choose a repository
+          </ButtonLink>
+        </div>
+      ) : null}
+      {error ? (
+        <div className="notice notice-danger" role="alert">
+          <p>{error}</p>
+          <Button size="sm" onClick={start}>
+            Try again
+          </Button>
+        </div>
+      ) : approvals === null ? (
+        <SkeletonRows count={2} height={280} />
       ) : visible.length === 0 ? (
-        <EmptyState
-          icon={Inbox}
-          title={filter === "pending" ? "Nothing is waiting on you" : "No approvals yet"}
-        >
-          Curator asks here when a change looks like a new or updated portfolio project.
-        </EmptyState>
+        filter === "pending" ? (
+          <EmptyState
+            title="Nothing is waiting for you"
+            action={<ButtonLink to="/activity">See recent activity</ButtonLink>}
+          >
+            When a scan finds a change worth showing, it appears here with the evidence and the text
+            that would be published.
+          </EmptyState>
+        ) : (
+          <EmptyState title="No decisions yet">
+            Changes you approve or reject are kept here with their pull requests.
+          </EmptyState>
+        )
       ) : (
-        <AnimatedList key={filter}>
-          {visible.map((approval) => {
-            const pullRequest = pullRequestHref(approval.pullRequestUrl);
-            return (
-              <AnimatedItem key={approval.id}>
-                <motion.div layout className="card approval-card">
-                  <div className="spread">
-                    <div className="cluster">
-                      <h3>{sentence(humanize(approval.action))}</h3>
-                      <Badge>{approval.status}</Badge>
-                    </div>
-                    <span className="subtle" title={fullDate(approval.createdAt)}>
-                      {relativeTime(approval.createdAt)}
-                    </span>
-                  </div>
-                  {approval.reason ? <p className="approval-reason">{approval.reason}</p> : null}
-                  <AnimatePresence mode="wait" initial={false}>
-                    {pullRequest ? (
-                      <motion.a
-                        key="pr"
-                        className="pr-link"
-                        href={pullRequest}
-                        target="_blank"
-                        rel="noreferrer"
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                      >
-                        <GitPullRequest size={18} />
-                        Pull request opened
-                        <ExternalLink size={15} className="external" />
-                      </motion.a>
-                    ) : approval.engineerError ? (
-                      <motion.div
-                        key="failed"
-                        className="approval-status failed"
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                      >
-                        <TriangleAlert size={18} style={{ flex: "none", marginTop: 2 }} />
-                        <div className="stack-sm" style={{ flex: 1 }}>
-                          <span>{approval.engineerError}</span>
-                          <div>
-                            <Button
-                              size="sm"
-                              icon={RefreshCw}
-                              loading={busy === `${approval.id}:retry`}
-                              onClick={() => void retry(approval.id)}
-                            >
-                              Try again
-                            </Button>
-                          </div>
-                        </div>
-                      </motion.div>
-                    ) : approval.status === "approved" ? (
-                      <motion.div
-                        key="working"
-                        className="approval-status working"
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                      >
-                        <LoaderCircle size={18} className="spinner" />
-                        Opening a pull request…
-                      </motion.div>
-                    ) : null}
-                  </AnimatePresence>
-                  {approval.status === "pending" ? (
-                    <div className="cluster">
-                      <Button
-                        variant="primary"
-                        icon={Check}
-                        loading={busy === `${approval.id}:approved`}
-                        disabled={busy !== null}
-                        onClick={() => void resolve(approval.id, "approved")}
-                      >
-                        Approve
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        icon={X}
-                        loading={busy === `${approval.id}:rejected`}
-                        disabled={busy !== null}
-                        onClick={() => void resolve(approval.id, "rejected")}
-                      >
-                        Reject
-                      </Button>
-                    </div>
-                  ) : null}
-                </motion.div>
-              </AnimatedItem>
-            );
-          })}
-        </AnimatedList>
+        <ul className="stack-lg">
+          {visible.map((approval) => (
+            <li key={approval.id}>
+              <Approval
+                approval={approval}
+                portfolio={portfolio}
+                othersWaiting={waiting.length}
+                fresh={decidedNow.has(approval.id)}
+                busy={busy}
+                onResolve={(decision) => void resolve(approval.id, decision)}
+                onRetry={() => void retry(approval.id)}
+              />
+            </li>
+          ))}
+        </ul>
       )}
-    </section>
+    </>
   );
 }
 
-function sentence(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
+function Approval({
+  approval,
+  portfolio,
+  othersWaiting,
+  fresh,
+  busy,
+  onResolve,
+  onRetry,
+}: {
+  approval: ApprovalRow;
+  portfolio: Portfolio | null;
+  othersWaiting: number;
+  fresh: boolean;
+  busy: string | null;
+  onResolve: (decision: Decision) => void;
+  onRetry: () => void;
+}) {
+  const name = approval.repository?.name ?? approval.proposed.name;
+  const isNew = approval.action === "NEW_PROJECT";
+  const pending = approval.status === "pending";
+  const mark =
+    approval.status === "approved" ? "circle" : approval.status === "rejected" ? "cross" : null;
+  const titleId = `approval-${approval.id}`;
+
+  return (
+    <article className="card approval" aria-labelledby={titleId}>
+      <div className="approval-frame">
+        <div className="strip-film">
+          <Frame name={name} note={isNew ? "New project" : "Update"} mark={mark} draw={fresh} />
+        </div>
+      </div>
+      <div className="approval-body">
+        <header>
+          <h2 id={titleId}>
+            {isNew ? `Add ${approval.proposed.name}` : `Update ${approval.proposed.name}`}
+          </h2>
+          <p className="muted">
+            {approval.repository ? (
+              <>
+                Found in{" "}
+                <ExternalLink href={approval.repository.url}>
+                  {approval.repository.name}
+                </ExternalLink>{" "}
+              </>
+            ) : null}
+            <time dateTime={approval.createdAt} title={fullDate(approval.createdAt)}>
+              {relativeTime(approval.createdAt)}
+            </time>
+          </p>
+        </header>
+
+        <section>
+          <h3>What changed</h3>
+          <p>{approval.changeSummary ?? "No summary was recorded for this change."}</p>
+          {approval.files.length > 0 ? (
+            <details className="files">
+              <summary>
+                {approval.files.length === 1
+                  ? "1 file looked at"
+                  : `${approval.files.length} files looked at`}
+              </summary>
+              <ul>
+                {approval.files.map((file) => (
+                  <li key={file.path}>
+                    <span className="mono">{file.path}</span>
+                    <span className="muted">{file.note || file.status}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+          {approval.compareUrl ? (
+            <p>
+              <ExternalLink href={approval.compareUrl}>Compare the commits on GitHub</ExternalLink>
+            </p>
+          ) : null}
+        </section>
+
+        {approval.reason ? (
+          <section>
+            <h3>Why it was suggested</h3>
+            <p>{approval.reason}</p>
+          </section>
+        ) : null}
+
+        <section>
+          <h3>{pending ? "What your portfolio would say" : "Suggested text"}</h3>
+          <Preview current={approval.current} proposed={approval.proposed} />
+          {pending && portfolio ? (
+            <p className="muted">
+              The Engineer writes the final wording from this. You can check it in the pull request
+              on <span className="nowrap">{portfolio.name}</span>, branch {portfolio.branch}, before
+              you merge.
+            </p>
+          ) : null}
+        </section>
+
+        {pending ? (
+          <div className="cluster">
+            <Button
+              variant="mark"
+              icon={Circle}
+              loading={busy === `${approval.id}:approved`}
+              disabled={busy !== null || !portfolio}
+              onClick={() => onResolve("approved")}
+            >
+              Approve
+            </Button>
+            <Button
+              icon={X}
+              loading={busy === `${approval.id}:rejected`}
+              disabled={busy !== null}
+              onClick={() => onResolve("rejected")}
+            >
+              Reject
+            </Button>
+          </div>
+        ) : (
+          <Result approval={approval} othersWaiting={othersWaiting} busy={busy} onRetry={onRetry} />
+        )}
+      </div>
+    </article>
+  );
+}
+
+function Preview({ current, proposed }: { current: ProjectText | null; proposed: ProjectText }) {
+  const same =
+    current !== null &&
+    current.description === proposed.description &&
+    current.technologies.join() === proposed.technologies.join();
+  if (!current || same) return <ProjectCopy text={proposed} />;
+  return (
+    <div className="compare">
+      <div>
+        <h4>Saved now</h4>
+        <ProjectCopy text={current} />
+      </div>
+      <div className="compare-new">
+        <h4>After you approve</h4>
+        <ProjectCopy text={proposed} />
+      </div>
+    </div>
+  );
+}
+
+function ProjectCopy({ text }: { text: ProjectText }) {
+  return (
+    <div className="copy">
+      <strong>{text.name}</strong>
+      <p>{text.description ?? "No description yet."}</p>
+      {text.technologies.length > 0 ? (
+        <p className="muted">Built with {text.technologies.join(", ")}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function Result({
+  approval,
+  othersWaiting,
+  busy,
+  onRetry,
+}: {
+  approval: ApprovalRow;
+  othersWaiting: number;
+  busy: string | null;
+  onRetry: () => void;
+}) {
+  const pullRequest = pullRequestHref(approval.pullRequestUrl);
+  if (approval.status === "rejected") {
+    return (
+      <div className="result" role="status">
+        <Badge>Rejected</Badge>
+        <p>Your portfolio was not touched.</p>
+      </div>
+    );
+  }
+  if (pullRequest) {
+    return (
+      <div className="result" role="status">
+        <Badge tone="success">Pull request opened</Badge>
+        <p>Read it and merge it when you are happy.</p>
+        <ButtonAnchor
+          href={pullRequest}
+          target="_blank"
+          rel="noreferrer"
+          variant="primary"
+          icon={ArrowUpRight}
+        >
+          Open pull request
+        </ButtonAnchor>
+      </div>
+    );
+  }
+  if (approval.engineerError) {
+    return (
+      <div className="notice notice-danger" role="alert">
+        <p>
+          <strong>The pull request was not opened.</strong> {approval.engineerError}
+        </p>
+        <Button
+          size="sm"
+          icon={RefreshCw}
+          loading={busy === `${approval.id}:retry`}
+          onClick={onRetry}
+        >
+          Try again
+        </Button>
+      </div>
+    );
+  }
+  if (isOpening(approval)) {
+    return (
+      <div className="result" role="status">
+        <LoaderCircle size={18} className="spinner" aria-hidden="true" />
+        <p>Opening a pull request. This page updates by itself.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="result" role="status">
+      <Badge tone="success">Approved</Badge>
+      <p>
+        {othersWaiting > 0 ? (
+          "The pull request opens once you have decided on the other changes from this scan."
+        ) : (
+          <>
+            No pull request has been recorded. Check{" "}
+            <Link to="/activity?view=scans" className="link">
+              recent scans
+            </Link>
+            .
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
+function ExternalLink({ href, children }: { href: string; children: string }) {
+  if (!href.startsWith("https://")) return <>{children}</>;
+  return (
+    <a className="link" href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  );
 }
 
 function pullRequestHref(url: string | null): string | null {

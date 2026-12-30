@@ -2,6 +2,11 @@ import { newId, nowIso } from "@exokortex/shared";
 import { toJob, type JobRow } from "../rows.js";
 import type { JobRecord } from "../types.js";
 
+export interface JobRun extends JobRecord {
+  workflowState: string | null;
+  failedFrom: string | null;
+}
+
 export class JobRepository {
   constructor(private readonly db: D1Database) {}
 
@@ -144,6 +149,27 @@ export class JobRepository {
       .bind(userId, type)
       .all<JobRow>();
     return rows.results.map(toJob);
+  }
+
+  /** Scans and re-checks, newest first, with how far each one got. */
+  async listRuns(userId: string, limit = 12): Promise<JobRun[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT j.*, w.state AS workflow_state,
+                (SELECT a.from_state FROM audit_events a
+                 WHERE a.workflow_id = j.workflow_id AND a.to_state = 'FAILED'
+                 ORDER BY a.created_at DESC LIMIT 1) AS failed_from
+         FROM jobs j LEFT JOIN workflows w ON w.id = j.workflow_id
+         WHERE j.user_id = ? AND j.type IN ('scan', 'curate')
+         ORDER BY j.created_at DESC LIMIT ?`,
+      )
+      .bind(userId, limit)
+      .all<JobRow & { workflow_state: string | null; failed_from: string | null }>();
+    return rows.results.map((row) => ({
+      ...toJob(row),
+      workflowState: row.workflow_state,
+      failedFrom: row.failed_from,
+    }));
   }
 
   async listDue(now: string): Promise<JobRecord[]> {
