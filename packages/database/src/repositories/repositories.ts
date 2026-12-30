@@ -6,9 +6,14 @@ import type { RepositoryRecord } from "../types.js";
 export class TrackedRepositoryRepository {
   constructor(private readonly db: D1Database) {}
 
+  /** Counts repositories on connected accounts, like `list`. */
   async count(userId: string): Promise<number> {
     const row = await this.db
-      .prepare("SELECT COUNT(*) AS n FROM repositories WHERE user_id = ?")
+      .prepare(
+        `SELECT COUNT(*) AS n FROM repositories r
+         JOIN connections c ON c.id = r.connection_id AND c.status = 'active'
+         WHERE r.user_id = ?`,
+      )
       .bind(userId)
       .first<{ n: number }>();
     return row?.n ?? 0;
@@ -53,6 +58,8 @@ export class TrackedRepositoryRepository {
     if ((await this.count(input.userId)) >= limits.maxRepositories) {
       throw new Error(`repository limit of ${limits.maxRepositories} reached`);
     }
+    const moved = await this.moveFromDisconnected(input, now);
+    if (moved) return { created: false, record: moved };
     const id = newId();
     await this.db
       .prepare(
@@ -77,9 +84,59 @@ export class TrackedRepositoryRepository {
     return { created: true, record: row };
   }
 
+  /**
+   * Reconnecting an account can create a new connection. Its repositories move over, so the
+   * role, last revision, and history are kept and nothing is listed twice.
+   */
+  private async moveFromDisconnected(
+    input: {
+      userId: string;
+      connectionId: string;
+      externalId: string;
+      name: string;
+      url: string;
+      defaultBranch: string | null;
+    },
+    now: string,
+  ): Promise<RepositoryRecord | null> {
+    const previous = await this.db
+      .prepare(
+        `SELECT r.* FROM repositories r
+         JOIN connections old ON old.id = r.connection_id AND old.status = 'revoked'
+         JOIN connections current ON current.id = ? AND current.provider = old.provider
+         WHERE r.user_id = ? AND r.external_id = ?
+         ORDER BY old.updated_at DESC LIMIT 1`,
+      )
+      .bind(input.connectionId, input.userId, input.externalId)
+      .first<RepositoryRow>();
+    if (!previous) return null;
+    await this.db
+      .prepare(
+        `UPDATE repositories
+         SET connection_id = ?, name = ?, url = ?, default_branch = ?, updated_at = ?
+         WHERE id = ? AND user_id = ?`,
+      )
+      .bind(
+        input.connectionId,
+        input.name,
+        input.url,
+        previous.role === "PORTFOLIO" ? previous.default_branch : input.defaultBranch,
+        now,
+        previous.id,
+        input.userId,
+      )
+      .run();
+    return this.find(input.userId, previous.id);
+  }
+
+  /** Repositories on connected accounts. Use `find` for one that may be disconnected. */
   async list(userId: string): Promise<RepositoryRecord[]> {
     const rows = await this.db
-      .prepare("SELECT * FROM repositories WHERE user_id = ? ORDER BY name")
+      .prepare(
+        `SELECT r.* FROM repositories r
+         JOIN connections c ON c.id = r.connection_id AND c.status = 'active'
+         WHERE r.user_id = ? ORDER BY r.name`,
+      )
       .bind(userId)
       .all<RepositoryRow>();
     return rows.results.map(toRepository);

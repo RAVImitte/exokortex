@@ -29,7 +29,9 @@ export class DashboardRepository {
   async snapshot(userId: string): Promise<DashboardSnapshot> {
     const repos = await this.db
       .prepare(
-        "SELECT COUNT(*) AS n FROM repositories WHERE user_id = ? AND role = 'SOURCE' AND excluded = 0",
+        `SELECT COUNT(*) AS n FROM repositories r
+         JOIN connections c ON c.id = r.connection_id AND c.status = 'active'
+         WHERE r.user_id = ? AND r.role = 'SOURCE' AND r.excluded = 0`,
       )
       .bind(userId)
       .first<{ n: number }>();

@@ -458,12 +458,12 @@ async function curateReady(
   if (ready.length === 0) return;
   await move(db, userId, workflowId, "CURATING", now);
   const projects = await db.projects.list(userId);
-  const repos = await db.repos.list(userId);
   for (const change of ready) {
     const analystRaw = await db.agents.latestOutput(userId, change.id, "analyst");
     if (!analystRaw) continue;
     const analyst = parseAnalystReport(analystRaw);
-    const repo = repos.find((item) => item.id === change.repositoryId);
+    // The account may have been disconnected since the change was found.
+    const repo = await db.repos.find(userId, change.repositoryId);
     const saved = refresh ? null : await db.agents.latestOutput(userId, change.id, "curator");
     const report = saved
       ? curatorClassification.parse(JSON.parse(saved))

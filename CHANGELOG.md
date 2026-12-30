@@ -13,6 +13,7 @@
 - Claude is a preset under AI keys.
 - Approvals show the repository, what changed, the files, and the current and proposed portfolio text.
 - Scans report how far they got and give a plain reason when they fail (`GET /api/scans`).
+- Repositories of a disconnected account are no longer listed or counted. Reconnecting keeps their roles and history instead of adding them twice.
 - New contact sheet design for the landing page, sign-in, and dashboard. The colour editor is gone. Light, dark, and system themes stay.
 - User guide, release readiness list, and feature ideas in `docs/`.
 

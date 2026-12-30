@@ -28,7 +28,7 @@ Webhook bodies are checked with HMAC-SHA256 (`X-Hub-Signature-256`) before JSON 
 
 ## Audit, disconnect, deletion
 
-**Implemented.** Workflow transitions write `audit_events`. Disconnect clears the connection ciphertext and marks it revoked. Delete account removes the user row and, by foreign key, the rows that belong to that user.
+**Implemented.** Workflow transitions write `audit_events`. Disconnect clears the connection ciphertext and marks it revoked. Its repositories are hidden, and they move to the new connection if the same account is connected again. Delete account removes the user row and, by foreign key, the rows that belong to that user.
 
 ## MCP and tools
 

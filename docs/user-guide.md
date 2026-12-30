@@ -86,7 +86,7 @@ If the pull request step fails, the card says why and offers **Try again**.
 ## Changing your mind
 
 - **Stop watching one repository**: set it to Ignore on Repositories.
-- **Disconnect an account**: Connections, then Disconnect on that account. The stored token is wiped.
+- **Disconnect an account**: Connections, then Disconnect on that account. The stored token is wiped and its repositories leave the list. Connect the same account again and they come back with the choices you made.
 - **Delete everything**: Settings, then Delete account data. Type `delete` to confirm. This removes your repositories, connections, approvals, and settings from ExoKortex. It does not touch anything on GitHub or your other accounts.
 
 ## Common questions
