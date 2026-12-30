@@ -17,6 +17,7 @@ export interface OpenAICompatibleConfig {
   baseUrl: string;
   apiKey: string;
   model: string;
+  timeoutMs?: number;
   fetch?: typeof fetch;
 }
 
@@ -42,11 +43,17 @@ export class OpenAICompatibleProvider implements LLMProvider {
           ...(request.system ? [{ role: "system", content: request.system }] : []),
           { role: "user", content: request.user },
         ],
-        ...(request.json ? { response_format: { type: "json_object" } } : {}),
+        ...(request.json && acceptsJsonMode(base)
+          ? { response_format: { type: "json_object" } }
+          : {}),
       }),
+      ...(this.config.timeoutMs ? { signal: AbortSignal.timeout(this.config.timeoutMs) } : {}),
     });
     if (!response.ok) {
-      throw new Error(`LLM request failed with status ${response.status}`);
+      const reason = await failureReason(response);
+      throw new Error(
+        `LLM request failed with status ${response.status}${reason ? `: ${reason}` : ""}`,
+      );
     }
     const data = (await response.json()) as ChatCompletion;
     return {
@@ -54,6 +61,27 @@ export class OpenAICompatibleProvider implements LLMProvider {
       model: data.model ?? this.config.model,
     };
   }
+}
+
+/** The provider's own explanation, shortened, with anything that looks like a key removed. */
+async function failureReason(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { error?: { message?: unknown } | string };
+    const message = typeof body.error === "string" ? body.error : body.error?.message;
+    if (typeof message !== "string") return "";
+    return message
+      .replace(/\b(?:sk|gsk|key)[-_][\w-]{6,}/gi, "[key]")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 240);
+  } catch {
+    return "";
+  }
+}
+
+/** Claude's OpenAI-compatible endpoint answers json_object with a 400. The prompts already ask for JSON. */
+function acceptsJsonMode(baseUrl: string): boolean {
+  return new URL(baseUrl).hostname !== "api.anthropic.com";
 }
 
 export const LLM_TEST_PROMPT = "Reply with the single word pong.";

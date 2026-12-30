@@ -13,22 +13,22 @@ export const providers: Record<string, ProviderMeta> = {
   github: {
     label: "GitHub",
     icon: GitBranch,
-    description: "Install the GitHub App. Your portfolio repository lives here.",
+    description: "Repositories you choose. Your portfolio repository has to be here too.",
   },
   google: {
     label: "Google Colab",
     icon: NotebookPen,
-    description: "Colab notebooks you own in Google Drive become sources.",
+    description: "Colab notebooks you own in Google Drive.",
   },
   huggingface: {
     label: "Hugging Face",
     icon: Boxes,
-    description: "Models, datasets, and spaces you own become sources.",
+    description: "Models, datasets and spaces you own.",
   },
   kaggle: {
     label: "Kaggle",
     icon: ChartLine,
-    description: "Datasets and notebooks you own become sources.",
+    description: "Datasets and notebooks you own.",
   },
 };
 
@@ -51,7 +51,7 @@ export function useConnectedToast(): void {
   useEffect(() => {
     if (connected === null || shown.current === connected) return;
     shown.current = connected;
-    toast.success(`Connected. ${connected} repositories stored. The first scan is queued.`);
+    toast.success(`Connected. ${connected} repositories found. The first scan is starting.`);
     const next = new URLSearchParams(params);
     next.delete("connected");
     setParams(next, { replace: true });

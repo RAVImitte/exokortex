@@ -8,7 +8,7 @@ Portfolio analysis is optional inference. ExoKortex should not resell model toke
 
 ## Decision
 
-The user saves an OpenAI-compatible base URL, model, and API key. The key is encrypted in D1. The Worker decrypts it only for a call it makes. Agents never receive the key.
+The user saves one or more OpenAI-compatible base URLs, models, and API keys, and one of them is in use. The key is encrypted in D1. The Worker decrypts it only for a call it makes. Agents never receive the key.
 
 ## Alternatives considered
 

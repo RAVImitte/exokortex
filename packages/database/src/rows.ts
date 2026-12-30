@@ -56,6 +56,8 @@ export interface JobRow {
   next_run_at: string | null;
   locked_at: string | null;
   last_error: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface WorkflowRow {
@@ -132,6 +134,8 @@ export function toJob(row: JobRow): JobRecord {
     nextRunAt: row.next_run_at,
     lockedAt: row.locked_at,
     lastError: row.last_error,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }
 

@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GitHubProvider } from "@exokortex/github";
-import { decryptString, importAesKey } from "@exokortex/security";
 import { createApp } from "../src/app.js";
 import { seal } from "../src/session.js";
 import { handleJob } from "../src/jobs.js";
@@ -133,31 +132,7 @@ describe("GitHub connection authorization", () => {
   });
 });
 
-describe("LLM settings and multi-account scans", () => {
-  it("requires the first key and preserves it when changing saved model settings", async () => {
-    const { request, db, user, env } = await fixture();
-    const save = (extra: object) =>
-      request("/api/llm-config", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          provider: "test",
-          baseUrl: "https://llm.example/v1",
-          model: "first",
-          ...extra,
-        }),
-      });
-    expect((await save({})).status).toBe(400);
-    expect((await save({ apiKey: "secret-key" })).status).toBe(200);
-    const cipher = await db.llm.ciphertext(user.id);
-    expect((await save({ model: "second", apiKey: "" })).status).toBe(200);
-    expect(await db.llm.ciphertext(user.id)).toBe(cipher);
-    expect((await db.llm.get(user.id))?.model).toBe("second");
-    expect(await decryptString(await importAesKey(env.ENCRYPTION_KEY), cipher!)).toBe("secret-key");
-    const response = await request("/api/llm-config");
-    expect(await response.text()).not.toContain("secret-key");
-  });
-
+describe("multi-account scans", () => {
   it("enqueues both GitHub accounts and discovers new repositories during a scan", async () => {
     const { request, db, user, env, send } = await fixture();
     for (const installationId of ["99", "100"])

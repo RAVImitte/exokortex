@@ -1,10 +1,11 @@
-import { curatorClassification } from "@exokortex/agents";
-import { Database } from "@exokortex/database";
+import { analystReport, curatorClassification, scoutReport } from "@exokortex/agents";
+import { Database, type ApprovalDetail } from "@exokortex/database";
 import { explainGitHubWriteError } from "@exokortex/github";
 import { engineerKey } from "@exokortex/jobs";
 import { approvalFollowUp, parseAnalystReport, portfolioTarget } from "@exokortex/orchestrator";
 import { AppError, nowIso } from "@exokortex/shared";
 import type { Context, Hono } from "hono";
+import { parseJson } from "../http/json.js";
 import type { AppBindings } from "../http/types.js";
 import { enqueueEngineer } from "../jobs.js";
 import { portfolioInstallation } from "../engineer.js";
@@ -17,13 +18,19 @@ export function registerApprovalRoutes(app: Hono<AppBindings>): void {
   app.get("/api/approvals", async (c) => {
     const db = new Database(c.env.DB);
     const userId = c.get("userId");
-    const approvals = await db.approvals.list(userId);
-    const jobs = await db.jobs.listByType(userId, "engineer");
+    const [approvals, jobs, portfolio] = await Promise.all([
+      db.approvals.listDetailed(userId),
+      db.jobs.listByType(userId, "engineer"),
+      db.repos.findByRole(userId, "PORTFOLIO"),
+    ]);
     return c.json({
+      portfolio: portfolio
+        ? { name: portfolio.name, branch: portfolio.defaultBranch ?? "main" }
+        : null,
       approvals: approvals.map((approval) => {
         const job = jobs.find((item) => item.idempotencyKey === engineerKey(userId, approval.id));
         return {
-          ...approval,
+          ...approvalView(approval),
           engineerStatus: job?.status ?? null,
           engineerError: job?.lastError ? explainGitHubWriteError(job.lastError) : null,
         };
@@ -85,6 +92,52 @@ export function registerApprovalRoutes(app: Hono<AppBindings>): void {
     }
     return continueWorkflow(c, db, userId, approval.workflowId);
   });
+}
+
+function approvalView(approval: ApprovalDetail) {
+  const scout = scoutReport.safeParse(parseJson(approval.scoutJson));
+  const analyst = analystReport.safeParse(parseJson(approval.analystJson));
+  const purpose = stated(analyst.data?.purpose);
+  const saved = parseJson(approval.project?.technologiesJson ?? "[]");
+  const savedTechnologies = Array.isArray(saved) ? saved.map(String) : [];
+  const { change } = approval;
+  return {
+    id: approval.id,
+    action: approval.action,
+    status: approval.status,
+    reason: approval.reason,
+    pullRequestUrl: approval.pullRequestUrl,
+    createdAt: approval.createdAt,
+    resolvedAt: approval.resolvedAt,
+    repository: change
+      ? { name: change.repositoryName, url: change.repositoryUrl, provider: change.provider }
+      : null,
+    compareUrl:
+      change?.provider === "github" && change.repositoryUrl.startsWith("https://github.com/")
+        ? `${change.repositoryUrl}/compare/${change.fromRevision}...${change.toRevision}`
+        : null,
+    changeSummary: scout.success ? scout.data.summary : (change?.summary ?? null),
+    files: scout.success ? scout.data.evidence : [],
+    current: approval.project
+      ? {
+          name: approval.project.name,
+          description: approval.project.description,
+          technologies: savedTechnologies,
+        }
+      : null,
+    // The Engineer writes from the same Analyst report, so this is what it is told to publish.
+    proposed: {
+      name: approval.project?.name ?? change?.repositoryName.split("/").pop() ?? "Project",
+      description: purpose ?? approval.project?.description ?? change?.summary ?? null,
+      technologies: analyst.data?.technologies.length
+        ? analyst.data.technologies
+        : savedTechnologies,
+    },
+  };
+}
+
+function stated(value: string | undefined): string | null {
+  return value && value !== "Not stated." ? value : null;
 }
 
 async function continueWorkflow(

@@ -15,7 +15,7 @@ export function PageHeader({
         <h1>{title}</h1>
         {description ? <p>{description}</p> : null}
       </div>
-      {actions ? <div className="cluster">{actions}</div> : null}
+      {actions ? <div className="cluster page-actions">{actions}</div> : null}
     </header>
   );
 }

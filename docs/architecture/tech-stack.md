@@ -160,12 +160,12 @@ Idempotency keys:
 
 ## Secrets and the model
 
-| Secret                 | Where it lives                                                                                                                                                              |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ENCRYPTION_KEY`       | Worker secret. 32 bytes, base64. `pnpm setup` writes one into `apps/worker/.dev.vars`, which is gitignored.                                                                 |
-| GitHub App private key | Worker secret. Newlines may be stored as `\n`.                                                                                                                              |
-| GitHub webhook secret  | Worker secret. Used only to verify signatures.                                                                                                                              |
-| User LLM API key       | AES-GCM ciphertext in `llm_configs`. The API never returns it. A test call decrypts it inside the Worker, asks the model to reply `pong`, and returns `{ ok, model }` only. |
+| Secret                 | Where it lives                                                                                                                                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ENCRYPTION_KEY`       | Worker secret. 32 bytes, base64. `pnpm setup` writes one into `apps/worker/.dev.vars`, which is gitignored.                                                                                                          |
+| GitHub App private key | Worker secret. Newlines may be stored as `\n`.                                                                                                                                                                       |
+| GitHub webhook secret  | Worker secret. Used only to verify signatures.                                                                                                                                                                       |
+| User LLM API key       | AES-GCM ciphertext in `llm_configs`. The API returns only a masked form with the last 4 characters. A test call decrypts it inside the Worker, asks the model to reply `pong`, and returns `{ ok, model, message }`. |
 
 Ciphertext is `v1:<iv>:<cipher>`, so a future key version can be told apart from the current one.
 

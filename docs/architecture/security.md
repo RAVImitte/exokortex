@@ -18,7 +18,7 @@ Webhook bodies are checked with HMAC-SHA256 (`X-Hub-Signature-256`) before JSON 
 
 ## LLM keys
 
-**Implemented.** The key is encrypted on write and omitted from `GET /api/llm-config`. The test endpoint decrypts it inside the Worker, calls the user’s base URL, and returns `{ ok, model }` only.
+**Implemented.** A user can save up to 10 keys, and one is active. Each key is encrypted on write. The API returns only a masked form: a short provider prefix and the last 4 characters, such as `sk-…a1b2`. Keys shorter than 16 characters show nothing. The test endpoint decrypts the key inside the Worker, calls the saved base URL, and returns `{ ok, model, message }`. Moving a saved key to a different host requires pasting the key again, so a stored key cannot be redirected to another server.
 
 ## Sessions
 

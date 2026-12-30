@@ -14,6 +14,8 @@ export interface DashboardActivity {
   summary: string | null;
   significance: string | null;
   status: string;
+  classification: string | null;
+  approvalStatus: string | null;
   createdAt: string;
 }
 
@@ -23,7 +25,8 @@ export interface DashboardSnapshot {
   pendingApprovals: number;
   lastScan: string | null;
   nextScan: string | null;
-  githubConnected: boolean;
+  sourceConnected: boolean;
+  portfolioName: string | null;
   llmConfigured: boolean;
   recentActivity: DashboardActivity[];
 }
@@ -55,6 +58,12 @@ export interface ProjectRow {
   status: string;
 }
 
+export interface ProjectText {
+  name: string;
+  description: string | null;
+  technologies: string[];
+}
+
 export interface ApprovalRow {
   id: string;
   action: string;
@@ -64,16 +73,52 @@ export interface ApprovalRow {
   engineerStatus: string | null;
   engineerError: string | null;
   createdAt: string;
+  resolvedAt: string | null;
+  repository: { name: string; url: string; provider: string } | null;
+  compareUrl: string | null;
+  changeSummary: string | null;
+  files: { path: string; status: string; note: string }[];
+  current: ProjectText | null;
+  proposed: ProjectText;
 }
 
 export interface ChangeRow {
   id: string;
-  repositoryName?: string;
+  repositoryName: string;
   fromRevision: string;
   toRevision: string;
   summary: string | null;
   significance: string | null;
   status: string;
-  classification?: string | null;
+  classification: string | null;
+  reason: string | null;
+  approvalStatus: string | null;
   createdAt: string;
+}
+
+export interface ScanRow {
+  id: string;
+  kind: string;
+  trigger: "manual" | "scheduled" | "push" | "recheck" | "connected";
+  provider: string | null;
+  status: string;
+  state: string | null;
+  failedFrom: string | null;
+  attempts: number;
+  maxAttempts: number;
+  retryAt: string | null;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LlmKeyRow {
+  id: string;
+  provider: string;
+  baseUrl: string;
+  model: string;
+  keyHint: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
 }

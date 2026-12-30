@@ -1,15 +1,12 @@
-import { Plus, Unplug, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, messageOf } from "../api/client.js";
 import type { ConnectionRow } from "../api/types.js";
-import { AnimatedCell, AnimatedGrid } from "../ui/AnimatedList.js";
 import { Badge } from "../ui/Badge.js";
-import { Button, IconButton } from "../ui/Button.js";
+import { Button } from "../ui/Button.js";
 import { ConfirmDialog } from "../ui/ConfirmDialog.js";
 import { Field, SecretInput } from "../ui/Field.js";
 import { PageHeader } from "../ui/PageHeader.js";
-import { Skeleton } from "../ui/Skeleton.js";
+import { SkeletonRows } from "../ui/Skeleton.js";
 import { useToast } from "../ui/Toast.js";
 import { providers, useConnectedToast } from "../ui/providers.js";
 
@@ -66,43 +63,38 @@ export function ConnectionsPage() {
     <section>
       <PageHeader
         title="Connections"
-        description="Where ExoKortex reads your work. Credentials are encrypted and never shown again."
+        description="The places ExoKortex looks for your work. It reads only what you allow."
       />
       {rows === null ? (
-        <div className="provider-grid">
-          {order.map((key) => (
-            <Skeleton key={key} height={160} radius={14} />
-          ))}
-        </div>
+        <SkeletonRows count={4} height={104} />
       ) : (
-        <AnimatedGrid className="provider-grid">
+        <ul className="card rows">
           {order.map((key) => (
-            <AnimatedCell key={key}>
-              <ProviderCard
-                provider={key}
-                accounts={rows.filter((row) => row.provider === key && row.status === "active")}
-                onConnected={load}
-                onDisconnect={setDisconnecting}
-              />
-            </AnimatedCell>
+            <Provider
+              key={key}
+              provider={key}
+              accounts={rows.filter((row) => row.provider === key && row.status === "active")}
+              onConnected={load}
+              onDisconnect={setDisconnecting}
+            />
           ))}
-        </AnimatedGrid>
+        </ul>
       )}
       <ConfirmDialog
         open={disconnecting !== null}
         title={`Disconnect ${disconnecting ? (providers[disconnecting.provider]?.label ?? disconnecting.provider) : ""}?`}
         confirmLabel="Disconnect"
-        danger
         onClose={() => setDisconnecting(null)}
         onConfirm={() => (disconnecting ? disconnect(disconnecting) : undefined)}
       >
-        The stored credential is cleared. Repositories from this connection stop being scanned.
+        ExoKortex deletes the saved sign-in and stops scanning these repositories. Your past changes
+        and projects stay.
       </ConfirmDialog>
     </section>
   );
 }
 
-function ProviderCard({
+function Provider({
   provider,
   accounts,
   onConnected,
@@ -133,102 +125,58 @@ function ProviderCard({
     }
   }
 
+  const redirects = provider === "github" || provider === "google";
+
   return (
-    <div className="card provider-card">
+    <li className="provider">
       <div className="provider-head">
-        <span className="provider-icon lg">
-          <Icon size={20} />
-        </span>
-        <div>
+        <Icon size={24} aria-hidden="true" />
+        <div className="row-main">
           <div className="cluster">
-            <h3>{meta.label}</h3>
-            {connected ? <Badge tone="success">connected</Badge> : null}
+            <h2 className="row-title">{meta.label}</h2>
+            {connected ? <Badge tone="success">Connected</Badge> : null}
           </div>
-          <p>{meta.description}</p>
+          <p className="muted">{meta.description}</p>
         </div>
+        <Button
+          variant={connected || open ? "secondary" : "primary"}
+          loading={leaving}
+          aria-expanded={redirects ? undefined : open}
+          onClick={() => (redirects ? void startInstall() : setOpen((current) => !current))}
+        >
+          {open ? "Cancel" : connected ? "Add another" : "Connect"}
+          <span className="sr-only"> {meta.label}</span>
+        </Button>
       </div>
-      <AnimatePresence initial={false}>
-        {accounts.length > 0 ? (
-          <motion.ul
-            className="accounts"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-          >
-            <AnimatePresence initial={false}>
-              {accounts.map((row) => (
-                <motion.li
-                  key={row.id}
-                  className="account-row"
-                  layout
-                  initial={{ opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, x: 12 }}
-                >
-                  <span className="name">
-                    {row.externalUserId ??
-                      (row.externalInstallationId
-                        ? `Installation ${row.externalInstallationId}`
-                        : "Account")}
-                  </span>
-                  <IconButton
-                    icon={Unplug}
-                    label="Disconnect"
-                    size="sm"
-                    variant="danger-ghost"
-                    onClick={() => onDisconnect(row)}
-                  />
-                </motion.li>
-              ))}
-            </AnimatePresence>
-          </motion.ul>
-        ) : null}
-      </AnimatePresence>
-      {provider === "github" || provider === "google" ? (
-        <div>
-          <Button
-            variant={connected ? "secondary" : "primary"}
-            icon={connected ? Plus : undefined}
-            loading={leaving}
-            onClick={() => void startInstall()}
-          >
-            {connected ? "Add another" : `Connect ${meta.label}`}
-          </Button>
-        </div>
-      ) : (
-        <>
-          <div>
-            <Button
-              variant={connected || open ? "secondary" : "primary"}
-              icon={open ? X : connected ? Plus : undefined}
-              aria-expanded={open}
-              onClick={() => setOpen((current) => !current)}
-            >
-              {open ? "Cancel" : connected ? "Add another" : `Connect ${meta.label}`}
-            </Button>
-          </div>
-          <AnimatePresence initial={false}>
-            {open ? (
-              <motion.div
-                className="collapse"
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              >
-                <TokenForm
-                  provider={provider}
-                  onDone={async () => {
-                    setOpen(false);
-                    await onConnected();
-                  }}
-                />
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-        </>
-      )}
-    </div>
+      {connected ? (
+        <ul className="accounts">
+          {accounts.map((row) => {
+            const name =
+              row.externalUserId ??
+              (row.externalInstallationId
+                ? `Installation ${row.externalInstallationId}`
+                : "Account");
+            return (
+              <li key={row.id}>
+                <span>{name}</span>
+                <Button size="sm" variant="danger-ghost" onClick={() => onDisconnect(row)}>
+                  Disconnect<span className="sr-only"> {name}</span>
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {open && !redirects ? (
+        <TokenForm
+          provider={provider}
+          onDone={async () => {
+            setOpen(false);
+            await onConnected();
+          }}
+        />
+      ) : null}
+    </li>
   );
 }
 
@@ -259,7 +207,7 @@ function TokenForm({ provider, onDone }: { provider: TokenProvider; onDone: () =
   }
 
   return (
-    <form className="stack" style={{ paddingTop: 4 }} onSubmit={(event) => void submit(event)}>
+    <form className="stack form" onSubmit={(event) => void submit(event)}>
       <Field label={form.label} hint={form.hint} error={error || undefined}>
         {(id) => (
           <SecretInput

@@ -574,8 +574,8 @@ async function scoutFor(
 }
 
 async function userLlm(env: Env, db: Database, userId: string): Promise<LLMProvider> {
-  const config = await db.llm.get(userId);
-  const cipher = await db.llm.ciphertext(userId);
+  const config = await db.llm.active(userId);
+  const cipher = config ? await db.llm.ciphertext(userId, config.id) : null;
   if (!config || !cipher) throw new Error("Save an LLM config before an agent can run");
   const apiKey = await decryptString(await importAesKey(env.ENCRYPTION_KEY), cipher);
   return new OpenAICompatibleProvider({ baseUrl: config.baseUrl, apiKey, model: config.model });

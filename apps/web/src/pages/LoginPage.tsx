@@ -1,23 +1,30 @@
-import { motion } from "motion/react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { api, messageOf } from "../api/client.js";
 import type { Me } from "../api/types.js";
 import { Brand } from "../layout/Brand.js";
 import { Button } from "../ui/Button.js";
 import { Field, Input } from "../ui/Field.js";
+import { Strip } from "../ui/Film.js";
+import { ExampleFrame } from "./LandingPage.js";
 
 export function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="auth">
-      <motion.div
-        className="card auth-card"
-        initial={{ opacity: 0, y: 16, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      >
+      <header>
         <Brand />
-        {children}
-      </motion.div>
+      </header>
+      <main>{children}</main>
+      <div aria-hidden="true" inert>
+        <Strip label="Example changes">
+          <ExampleFrame name="trail-mapper" />
+          <ExampleFrame name="tide-tables" mark="circle" />
+          <ExampleFrame name="bird-call-model" />
+          <ExampleFrame name="chess-clock" />
+          <ExampleFrame name="dotfiles" mark="cross" />
+          <ExampleFrame name="rainfall-notebook" />
+          <ExampleFrame name="pocket-ledger" />
+        </Strip>
+      </div>
     </div>
   );
 }
@@ -41,15 +48,12 @@ export function LoginPage({ onDone }: { onDone: (me: Me) => void }) {
 
   return (
     <AuthLayout>
-      <form className="stack" onSubmit={(event) => void submit(event)}>
-        <div className="stack-sm">
-          <h1>Sign in</h1>
-          <p className="muted">Use the email for this local workspace.</p>
-        </div>
+      <form className="card stack auth-form" onSubmit={(event) => void submit(event)}>
+        <h1>Sign in</h1>
         <Field
           label="Email"
           error={error || undefined}
-          hint="Local development sign-in. It is refused outside development."
+          hint="Any email works here. This sign-in exists only in local development."
         >
           {(id) => (
             <Input
@@ -57,7 +61,7 @@ export function LoginPage({ onDone }: { onDone: (me: Me) => void }) {
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               type="email"
-              placeholder="you@example.com"
+              autoComplete="email"
               autoFocus
               required
             />

@@ -27,10 +27,15 @@ export function Shell({
   return (
     <DashboardProvider>
       <div className="app">
-        <Sidebar me={me} account={account} onSignOut={signOut} indicatorId="nav-indicator" />
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
+        <div className="rail-slot">
+          <Sidebar me={me} account={account} onSignOut={signOut} />
+        </div>
         <MobileNav me={me} account={account} onSignOut={signOut} />
-        <main className="main">
-          <div className="page">{children}</div>
+        <main id="main" className="page" tabIndex={-1}>
+          {children}
         </main>
       </div>
     </DashboardProvider>

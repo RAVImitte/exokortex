@@ -4,9 +4,9 @@ import {
   FolderKanban,
   House,
   Inbox,
+  KeyRound,
   Plug,
   Settings,
-  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 
@@ -37,7 +37,7 @@ export const navSections: { label: string; items: NavLinkItem[] }[] = [
   {
     label: "Setup",
     items: [
-      { to: "/ai", label: "AI model", icon: Sparkles },
+      { to: "/ai", label: "AI keys", icon: KeyRound },
       { to: "/settings", label: "Settings", icon: Settings },
     ],
   },

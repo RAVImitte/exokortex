@@ -9,7 +9,7 @@ Open it at [https://exokortex.exokortex.workers.dev/](https://exokortex.exokorte
 ## What you need
 
 - A GitHub account with your portfolio website in a repository. The site should read its project list from a data file, such as `projects.json` or a Markdown folder.
-- An API key for an AI model that speaks the OpenAI format. OpenAI, OpenRouter, and Groq all work. You pay that provider directly. ExoKortex does not charge for AI use.
+- An API key for an AI model that speaks the OpenAI format. OpenAI, Claude, OpenRouter, and Groq all work. A Claude key comes from the Claude Console and is billed there. You pay that provider directly. ExoKortex does not charge for AI use.
 - Optional: Hugging Face, Kaggle, or Google Colab accounts, if some of your work lives there.
 
 ## First-time setup
@@ -27,22 +27,24 @@ Open **Connections**.
 
 Your repositories appear on the **Repositories** page. Tokens are stored encrypted and are never shown again.
 
-### 2. Add your AI model
+### 2. Add your AI key
 
-Open **AI model**.
+Open **AI keys**.
 
-1. Pick your provider. If yours is not listed, choose Custom and paste its base URL.
-2. Type the model name, for example `gpt-4o-mini`.
-3. Paste your API key and choose **Save**.
-4. Choose **Test model**. A green result means it works.
+1. Pick your provider. If yours is not listed, choose Other and paste its base URL.
+2. Paste your API key.
+3. Type the model name, for example `gpt-4o-mini`.
+4. Choose **Save and test**. A green result means it works.
 
-Your key is never shown again and is never sent to the AI itself. When changing settings later, leave the key blank to keep it or enter a new key to replace it.
+The page lists every key you have saved with its model, the date, and a short hint such as `sk-…a1b2`. The full key is never shown again and is never sent to the AI itself.
+
+You can save up to 10 keys. One is marked **In use**, and that is the one ExoKortex calls. Choose **Use this key** to switch, **Edit** to change the model or replace the key, or **Delete** to remove it. If you delete the key in use, the newest one left takes over. If you point a saved key at a different web address, you have to paste the key again.
 
 ### 3. Pick your portfolio
 
 Open **Repositories** and find your portfolio repository. Set its role to **Portfolio**. If your site deploys from a branch other than the default one, type that branch name next to it.
 
-Set anything you do not want watched, such as forks or old experiments, to **Excluded**. Everything else stays **Source** and is watched.
+Set anything you do not want watched, such as forks or old experiments, to **Ignore**. Everything else stays on **Watch**.
 
 ### 4. Run your first scan
 
@@ -65,7 +67,7 @@ You get an email when something is waiting, if email is set up. The sidebar show
 
 ### Approving
 
-Open **Approvals**. Each card says what ExoKortex wants to do and why.
+Open **Approvals**. Each card shows the repository, what changed, the files it looked at, why it was suggested, and the text your portfolio would get. For a project that is already there, you see the old and new text side by side.
 
 - **Approve** if it looks right.
 - **Reject** if it does not. Nothing happens to your portfolio.
@@ -76,14 +78,14 @@ If the pull request step fails, the card says why and offers **Try again**.
 
 ### Other pages
 
-- **Home**: counts, the time of the last and next scan, and the latest activity.
-- **Activity**: every change ExoKortex has seen. Filter by Open, Analyzed, or Ignored. **Run analysis** on an ignored change makes your model read it properly. **Run curator** on an analyzed change asks again whether your portfolio should change.
+- **Home**: the one thing to do next, the latest changes, and how far the latest scan got.
+- **Activity**: every change ExoKortex has seen and what became of it. **Read it anyway** on a skipped change makes your model read it properly. **Look again** on a change that was left out asks again whether your portfolio should change. Switch to **Scans** to see each scan, how far it got, and why it stopped if it failed.
 - **Projects**: the projects ExoKortex knows are on your portfolio.
 - **Settings**: how often to scan, your timezone, light or dark theme, and account deletion.
 
 ## Changing your mind
 
-- **Stop watching one repository**: set it to Excluded on Repositories.
+- **Stop watching one repository**: set it to Ignore on Repositories.
 - **Disconnect an account**: Connections, then Disconnect on that account. The stored token is wiped.
 - **Delete everything**: Settings, then Delete account data. Type `delete` to confirm. This removes your repositories, connections, approvals, and settings from ExoKortex. It does not touch anything on GitHub or your other accounts.
 
@@ -93,9 +95,9 @@ If the pull request step fails, the card says why and offers **Try again**.
 That is normal. The first scan is a snapshot. Make a change in a project, then scan again.
 
 **A change was ignored but I wanted it on my portfolio.**
-Open Activity, choose the Ignored filter, and choose Run analysis on that change. When it finishes, choose Run curator.
+Open Activity and choose **Read it anyway** on that change. When it finishes, choose **Look again**.
 
-**The AI model test fails.**
+**The key test fails.**
 Check the base URL, the model name, and that your key has credit. Some providers need the full path ending in `/v1`.
 
 **Can ExoKortex break my site?**
