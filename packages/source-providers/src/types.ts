@@ -13,6 +13,11 @@ export interface DiscoveredRepository {
   name: string;
   url: string;
   defaultBranch: string;
+  /** Undefined when the provider does not say. Treat that as private before publishing. */
+  private?: boolean;
+  description?: string;
+  /** The main language the provider detected. */
+  language?: string;
 }
 
 export interface Revision {

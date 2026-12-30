@@ -15,6 +15,19 @@ interface GitHubRepo {
   full_name: string;
   html_url: string;
   default_branch: string | null;
+  private?: boolean;
+  description?: string | null;
+  language?: string | null;
+}
+
+/** What anyone can see on a GitHub profile. */
+export interface GitHubPublicProfile {
+  login: string;
+  name: string;
+  bio: string;
+  location: string;
+  website: string;
+  email: string;
 }
 
 export class GitHubProvider implements SourceProvider {
@@ -45,11 +58,34 @@ export class GitHubProvider implements SourceProvider {
           name: repo.full_name,
           url: repo.html_url,
           defaultBranch: repo.default_branch ?? "main",
+          private: repo.private,
+          description: repo.description?.trim() || undefined,
+          language: repo.language ?? undefined,
         });
       }
       if (batch.length < 100) break;
     }
     return found;
+  }
+
+  async publicProfile(connection: ProviderConnection, login: string): Promise<GitHubPublicProfile> {
+    const token = await this.client.installationToken(connection.installationId);
+    const user = await this.client.request<{
+      login?: string;
+      name?: string | null;
+      bio?: string | null;
+      location?: string | null;
+      blog?: string | null;
+      email?: string | null;
+    }>(`/users/${encodeURIComponent(login)}`, token);
+    return {
+      login: user.login ?? login,
+      name: user.name?.trim() ?? "",
+      bio: user.bio?.trim() ?? "",
+      location: user.location?.trim() ?? "",
+      website: user.blog?.trim() ?? "",
+      email: user.email?.trim() ?? "",
+    };
   }
 
   async getLatestRevision(
@@ -173,11 +209,15 @@ export class GitHubProvider implements SourceProvider {
     repository: ProviderRepository;
     branch: string;
     files: { path: string; content: string }[];
+    /** Files to delete. Each one has to exist on the default branch. */
+    remove?: string[];
     commitMessage: string;
     prTitle: string;
     prBody: string;
   }): Promise<{ url: string; pullRequest: boolean }> {
-    if (input.files.length === 0) throw new Error("No portfolio files to publish");
+    if (input.files.length === 0 && !input.remove?.length) {
+      throw new Error("No portfolio files to publish");
+    }
     const token = await this.client.installationToken(input.connection.installationId);
     const name = input.repository.name;
     let head = await this.branchHead(token, name, input.repository.defaultBranch);
@@ -193,12 +233,20 @@ export class GitHubProvider implements SourceProvider {
       method: "POST",
       body: JSON.stringify({
         base_tree: head.treeSha,
-        tree: input.files.map((file) => ({
-          path: file.path,
-          mode: "100644",
-          type: "blob",
-          content: file.content,
-        })),
+        tree: [
+          ...input.files.map((file) => ({
+            path: file.path,
+            mode: "100644",
+            type: "blob",
+            content: file.content,
+          })),
+          ...(input.remove ?? []).map((path) => ({
+            path,
+            mode: "100644",
+            type: "blob",
+            sha: null,
+          })),
+        ],
       }),
       headers: { "Content-Type": "application/json" },
     });
