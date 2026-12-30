@@ -116,6 +116,7 @@
 
 .rail-end {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   margin-top: auto;
 }
@@ -151,8 +152,9 @@ a.rail-status:hover strong {
 
 .rail-account {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
+  gap: 6px 8px;
   padding: 12px 0 0 12px;
   border-top: 1px solid var(--film-raised);
   color: var(--film-muted);
@@ -160,11 +162,19 @@ a.rail-status:hover strong {
 }
 
 .rail-account > span {
-  flex: 1;
+  flex: 1 1 100px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The offset lines the icons up with the ones in the menu. */
+.rail-tools {
+  display: flex;
+  flex-basis: 100%;
+  gap: 4px;
+  margin-left: -10px;
 }
 
 .rail .btn:hover:not(:disabled) {

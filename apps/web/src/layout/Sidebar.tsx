@@ -108,8 +108,10 @@ export function Sidebar({
         <div className="rail-account">
           {account}
           <span title={me?.email}>{me?.email ?? ""}</span>
-          <ThemeToggle />
-          <IconButton icon={LogOut} label="Sign out" size="sm" onClick={onSignOut} />
+          <div className="rail-tools">
+            <ThemeToggle />
+            <IconButton icon={LogOut} label="Sign out" size="sm" onClick={onSignOut} />
+          </div>
         </div>
       </div>
     </div>
