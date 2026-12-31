@@ -158,13 +158,31 @@ function readBody(value: unknown, env: Env): KeyBody {
   if (body.apiKey !== undefined && typeof body.apiKey !== "string") {
     throw new AppError("invalid_config", "The API key must be text");
   }
+  const baseUrl = checkedUrl(text("baseUrl"), env);
+  const mismatch = keyMismatch(text("apiKey"), baseUrl);
+  if (mismatch) throw new AppError("key_mismatch", mismatch);
   return {
     provider,
     model,
-    baseUrl: checkedUrl(text("baseUrl"), env),
+    baseUrl,
     apiKey: text("apiKey"),
     activate: body.activate === true,
   };
+}
+
+const KEY_OWNERS = [
+  { name: "Claude", prefix: "sk-ant-", host: "api.anthropic.com" },
+  { name: "OpenRouter", prefix: "sk-or-", host: "openrouter.ai" },
+  { name: "Groq", prefix: "gsk_", host: "api.groq.com" },
+  { name: "OpenAI", prefix: "sk-proj-", host: "api.openai.com" },
+];
+
+/** Only compares providers we recognise, so a proxy or self-hosted address is still allowed. */
+function keyMismatch(apiKey: string, baseUrl: string): string | null {
+  const owner = KEY_OWNERS.find((item) => apiKey.startsWith(item.prefix));
+  const target = KEY_OWNERS.find((item) => item.host === new URL(baseUrl).hostname);
+  if (!owner || !target || owner === target) return null;
+  return `This is a ${owner.name} key, but the address belongs to ${target.name}. Choose ${owner.name} as the provider.`;
 }
 
 function checkedUrl(value: string, env: Env): string {

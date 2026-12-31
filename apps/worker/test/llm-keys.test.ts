@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { decryptString, encryptString, importAesKey } from "@exokortex/security";
 import { createApp } from "../src/app.js";
 import type { Env } from "../src/env.js";
+import { explainFailure } from "../src/explain.js";
 import { seal } from "../src/session.js";
 import { testDatabase } from "./database.js";
 
@@ -138,6 +139,26 @@ describe("saved AI keys", () => {
     const { call, add } = await client("a@example.com");
     for (let i = 0; i < 10; i += 1) await add({ model: `m${i}` });
     expect((await call("POST", "", base)).status).toBe(409);
+  });
+
+  it("refuses a key that belongs to another provider, but allows a proxy", async () => {
+    const { client } = await fixture();
+    const { call, list } = await client("a@example.com");
+    const body = { provider: "p", model: "m", apiKey: "sk-ant-abcdefghijklmnop", activate: true };
+    const wrong = await call("POST", "", { ...body, baseUrl: "https://api.openai.com/v1" });
+    expect(wrong.status).toBe(400);
+    expect(await wrong.text()).toContain("This is a Claude key");
+    expect(await list()).toEqual([]);
+    for (const baseUrl of ["https://api.anthropic.com/v1", "https://proxy.example/v1"]) {
+      expect((await call("POST", "", { ...body, baseUrl })).status).toBe(201);
+    }
+  });
+
+  it("says when a saved Claude key was sent to OpenAI", () => {
+    const raw =
+      "LLM request failed with status 401: Incorrect API key provided: sk-ant-u****XwAA. You can find your API key at https://platform.openai.com/account/api-keys.";
+    expect(explainFailure(raw)).toContain("Claude key, but it was sent to OpenAI");
+    expect(explainFailure(raw)).not.toContain("XwAA");
   });
 
   it("explains a failed test without echoing the key", async () => {

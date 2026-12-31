@@ -17,6 +17,39 @@ function repo(overrides: Partial<ScanRepo> = {}): ScanRepo {
 }
 
 describe("scanRepositories", () => {
+  const scan = (repos: ScanRepo[], errors: Record<string, string>, scanned: string[] = []) =>
+    scanRepositories({
+      repos,
+      known: { ids: new Set(), urls: new Set() },
+      getLatestRevision: async (item) => {
+        const error = errors[item.id];
+        if (error) throw new Error(error);
+        return "sha-1";
+      },
+      markScanned: async (id) => {
+        scanned.push(id);
+      },
+      insertChange: async () => "created",
+    });
+
+  it("skips a repository that is gone and still scans the rest", async () => {
+    const scanned: string[] = [];
+    const repos = [repo({ id: "gone" }), repo({ id: "empty" }), repo({ id: "fine" })];
+    const errors = {
+      gone: "GitHub /repos/acme/gone/commits/main returned 404",
+      empty: "GitHub /repos/acme/empty/commits/main returned 409",
+    };
+    expect(await scan(repos, errors, scanned)).toMatchObject({ baselined: 1, unreadable: 2 });
+    expect(scanned).toEqual(["fine"]);
+  });
+
+  it("still fails when nothing can be read or the source is unavailable", async () => {
+    const gone = "GitHub /repos/acme/api/commits/main returned 404";
+    await expect(scan([repo()], { repo_1: gone })).rejects.toThrow("returned 404");
+    const down = "GitHub /repos/acme/api/commits/main returned 503";
+    await expect(scan([repo(), repo({ id: "b" })], { repo_1: down })).rejects.toThrow("503");
+  });
+
   it("baselines first, records one change, then ignores a repeat", async () => {
     const scanned: { id: string; revision: string }[] = [];
     const changes: { from: string; to: string }[] = [];
@@ -31,7 +64,7 @@ describe("scanRepositories", () => {
       },
       insertChange: async () => "created",
     });
-    expect(first).toEqual({ baselined: 1, unchanged: 0, changed: 0, skipped: 1 });
+    expect(first).toEqual({ baselined: 1, unchanged: 0, changed: 0, skipped: 1, unreadable: 0 });
     expect(scanned.map((item) => item.id)).toEqual(["repo_1"]);
 
     scanned.length = 0;
@@ -59,7 +92,7 @@ describe("scanRepositories", () => {
         throw new Error("should not insert");
       },
     });
-    expect(third).toEqual({ baselined: 0, unchanged: 1, changed: 0, skipped: 0 });
+    expect(third).toEqual({ baselined: 0, unchanged: 1, changed: 0, skipped: 0, unreadable: 0 });
   });
 
   it("does not create a second change event for the same revision pair", async () => {

@@ -7,7 +7,8 @@ D1 is the source of truth. The queue delivers `{ jobId }` and may deliver it twi
 | Mechanism          | Behavior                                                                                                 |
 | ------------------ | -------------------------------------------------------------------------------------------------------- |
 | Idempotency        | Unique `jobs.idempotency_key` and unique `(repository_id, from_revision, to_revision)` on change events. |
-| Retry              | 3 scan attempts. Delay is `30s * 2^(attempt-1)`, capped at 6 hours.                                      |
+| Retry              | 3 scan attempts. Delay is `30s * 2^(attempt-1)`, sent as a delayed queue message. Cron is the fallback.  |
+| Unreadable source  | A repository that returns 404, 409, or 451 is skipped. The scan fails only if none can be read.          |
 | Lock               | 15 minutes. The cron at minute 15 releases older locks and re-enqueues them if attempts remain.          |
 | Illegal transition | `SCANNING` → `SCANNING` throws. The handler catches that case on retry and continues the scan.           |
 | Final failure      | The job is `failed` and the workflow moves to `FAILED` when that transition is legal.                    |

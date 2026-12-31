@@ -132,6 +132,29 @@ describe("GitHub connection authorization", () => {
   });
 });
 
+describe("Google connection authorization", () => {
+  it("only finishes in the browser that started it", async () => {
+    const { request, env, db, user } = await fixture();
+    Object.assign(env, { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" });
+    const install = await request("/api/google/install", {
+      headers: { Accept: "application/json" },
+    });
+    const { url } = (await install.json()) as { url: string };
+    const state = new URL(url).searchParams.get("state")!;
+    const connect = install.headers.get("set-cookie")!.split(";")[0]!;
+    const google = vi.fn(async () => new Response("{}", { status: 400 }));
+    vi.stubGlobal("fetch", google);
+    const path = `/api/google/callback?code=one&state=${encodeURIComponent(state)}`;
+    expect((await (await request(path)).json()) as object).toMatchObject({
+      error: { code: "invalid_callback" },
+    });
+    expect(google).not.toHaveBeenCalled();
+    await request(path, { headers: { Cookie: connect } });
+    expect(google).toHaveBeenCalledTimes(1);
+    expect(await db.connections.list(user.id)).toEqual([]);
+  });
+});
+
 describe("multi-account scans", () => {
   it("enqueues both GitHub accounts and discovers new repositories during a scan", async () => {
     const { request, db, user, env, send } = await fixture();

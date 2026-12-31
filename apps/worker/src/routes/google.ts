@@ -6,7 +6,14 @@ import type { Hono } from "hono";
 import { storeDiscovered } from "../discover.js";
 import type { AppBindings } from "../http/types.js";
 import { enqueueScan } from "../jobs.js";
-import { open, seal, sessionSecret } from "../session.js";
+import {
+  connectCookie,
+  connectCookieName,
+  open,
+  readCookie,
+  seal,
+  sessionSecret,
+} from "../session.js";
 
 const SCOPE = "openid email https://www.googleapis.com/auth/drive.readonly";
 
@@ -15,8 +22,11 @@ export function registerGoogleRoutes(app: Hono<AppBindings>): void {
     const config = googleConfig(c.env);
     if (!config) throw new AppError("google_unconfigured", "Google OAuth is not configured", 503);
     const redirectUri = callbackUrl(c.env);
+    const nonce = crypto.randomUUID();
+    c.header("Set-Cookie", connectCookie("google", nonce, c.req.url));
     const state = await seal(sessionSecret(c.env), {
       purpose: "google-connect",
+      nonce,
       sub: c.get("userId"),
       exp: Math.floor(Date.now() / 1000) + 60 * 15,
     });
@@ -42,8 +52,15 @@ export function registerGoogleRoutes(app: Hono<AppBindings>): void {
     const state = c.req.query("state");
     if (!code || !state)
       throw new AppError("invalid_callback", "Missing Google authorization code");
-    const userId = await readInstallState(c.env, state);
-    if (!userId) throw new AppError("invalid_callback", "Connect link expired", 401);
+    const install = await readInstallState(c.env, state);
+    if (!install || readCookie(c.req.raw, connectCookieName("google")) !== install.nonce) {
+      throw new AppError(
+        "invalid_callback",
+        "Connect link expired or belongs to another browser",
+        401,
+      );
+    }
+    const userId = install.sub;
 
     let tokens: { accessToken: string; refreshToken: string };
     try {
@@ -82,6 +99,7 @@ export function registerGoogleRoutes(app: Hono<AppBindings>): void {
       provider: "google",
       idempotencyKey: `scan:${userId}:bootstrap:google:${account.id}`,
     });
+    c.header("Set-Cookie", connectCookie("google", "", c.req.url, 0));
     return c.redirect(`${c.env.APP_BASE_URL ?? ""}/repositories?connected=${stored}`);
   });
 }
@@ -100,17 +118,18 @@ function callbackUrl(env: AppBindings["Bindings"]): string {
 async function readInstallState(
   env: AppBindings["Bindings"],
   state: string,
-): Promise<string | null> {
-  const payload = await open<{ purpose?: string; sub?: string; exp?: number }>(
+): Promise<{ sub: string; nonce: string } | null> {
+  const payload = await open<{ purpose?: string; sub?: string; nonce?: string; exp?: number }>(
     sessionSecret(env),
     state,
   );
   if (
     payload?.purpose !== "google-connect" ||
     !payload.sub ||
+    !payload.nonce ||
     !payload.exp ||
     payload.exp * 1000 < Date.now()
   )
     return null;
-  return payload.sub;
+  return { sub: payload.sub, nonce: payload.nonce };
 }

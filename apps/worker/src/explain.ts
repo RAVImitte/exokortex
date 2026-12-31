@@ -33,6 +33,9 @@ export function explainModelStatus(status: number, reason = ""): string {
   if (/workspace/i.test(reason)) {
     return "This key is not tied to one workspace. Create a key for a single workspace and paste it here.";
   }
+  if (status === 401 && /sk-ant-.*platform\.openai\.com/.test(reason)) {
+    return "This is a Claude key, but it was sent to OpenAI. Edit it under AI keys, choose Claude, and paste the key again.";
+  }
   if (status === 401 || status === 403) return "The AI provider rejected this key.";
   if (status === 402) return "The AI provider says this account has no credit.";
   if (status === 404) return "The AI provider does not know this model or base URL.";

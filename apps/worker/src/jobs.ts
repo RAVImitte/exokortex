@@ -5,7 +5,7 @@ import { explainGitHubWriteError, GitHubProvider } from "@exokortex/github";
 import { GoogleProvider, googleAccessToken } from "@exokortex/google";
 import { HuggingFaceProvider } from "@exokortex/huggingface";
 import { KaggleProvider } from "@exokortex/kaggle";
-import { engineerKey, maxAttemptsFor, nextRunIso, shouldRetry } from "@exokortex/jobs";
+import { backoffMs, engineerKey, maxAttemptsFor, nextRunIso, shouldRetry } from "@exokortex/jobs";
 import { OpenAICompatibleProvider, type LLMProvider } from "@exokortex/llm";
 import {
   analyzeChange,
@@ -14,6 +14,7 @@ import {
   approvalWaitingNotice,
   portfolioTarget,
   curateWithFollowups,
+  isUnreadable,
   parseAnalystReport,
   pullRequestOpenedNotice,
   runAgentPass,
@@ -321,12 +322,26 @@ export async function handleJob(env: Env, jobId: string): Promise<void> {
       run: async (change) => {
         const repo = repos.find((item) => item.id === change.repositoryId);
         if (!repo) throw new Error(`repository missing for ${change.repositoryName}`);
-        const files = await provider.getChanges(
-          { installationId: payload.installationId! },
-          { externalId: repo.externalId, name: repo.name, defaultBranch: change.defaultBranch },
-          change.fromRevision,
-          change.toRevision,
-        );
+        let files;
+        try {
+          files = await provider.getChanges(
+            { installationId: payload.installationId! },
+            { externalId: repo.externalId, name: repo.name, defaultBranch: change.defaultBranch },
+            change.fromRevision,
+            change.toRevision,
+          );
+        } catch (error) {
+          if (!isUnreadable(error)) throw error;
+          // History was rewritten, so this comparison can never succeed. Later changes still can.
+          const gone: ScoutReport = {
+            meaningful: false,
+            significance: "noise",
+            summary: "The earlier version no longer exists, so this change could not be compared.",
+            evidence: [],
+          };
+          scouted.set(change.id, gone);
+          return gone;
+        }
         const report = await scoutChange({ llm, change, files });
         scouted.set(change.id, report);
         return report;
@@ -418,12 +433,18 @@ export async function handleJob(env: Env, jobId: string): Promise<void> {
     const raw = error instanceof Error ? error.message : "job failed";
     const message = claimed.type === "engineer" ? explainGitHubWriteError(raw) : raw;
     const retry = shouldRetry(claimed.attempts, claimed.maxAttempts);
-    await db.jobs.fail(
-      jobId,
-      message,
-      retry ? nextRunIso(new Date(), claimed.attempts) : null,
-      now,
-    );
+    const failedAt = new Date();
+    await db.jobs.fail(jobId, message, retry ? nextRunIso(failedAt, claimed.attempts) : null, now);
+    if (retry) {
+      try {
+        // One extra second, because the job cannot be claimed before its next run time.
+        await env.JOBS.send({ jobId } satisfies JobMessage, {
+          delaySeconds: backoffMs(claimed.attempts) / 1000 + 1,
+        });
+      } catch {
+        log("warn", "could not queue the retry; the hourly run will pick it up", { jobId });
+      }
+    }
     if (claimed.workflowId && !retry) {
       try {
         await db.workflows.transition(claimed.userId, claimed.workflowId, "FAILED", now);

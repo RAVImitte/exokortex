@@ -13,6 +13,12 @@ export interface ScanSummary {
   unchanged: number;
   changed: number;
   skipped: number;
+  unreadable: number;
+}
+
+/** The source answered, but this one repository or revision is gone, empty, or blocked. */
+export function isUnreadable(error: unknown): boolean {
+  return error instanceof Error && /returned (?:404|409|451)$/.test(error.message);
 }
 
 export interface ScanRepo {
@@ -32,13 +38,29 @@ export async function scanRepositories(input: {
   markScanned: (id: string, revision: string) => Promise<void>;
   insertChange: (id: string, from: string, to: string) => Promise<"created" | "exists">;
 }): Promise<ScanSummary> {
-  const summary: ScanSummary = { baselined: 0, unchanged: 0, changed: 0, skipped: 0 };
+  const summary: ScanSummary = {
+    baselined: 0,
+    unchanged: 0,
+    changed: 0,
+    skipped: 0,
+    unreadable: 0,
+  };
+  let firstUnreadable: unknown;
   for (const repo of input.repos) {
     if (isExcludedFromDiscovery(repo, input.known)) {
       summary.skipped += 1;
       continue;
     }
-    const latest = await input.getLatestRevision(repo);
+    let latest: string;
+    try {
+      latest = await input.getLatestRevision(repo);
+    } catch (error) {
+      // Rate limits and outages affect every repository, so those still stop and retry the scan.
+      if (!isUnreadable(error)) throw error;
+      firstUnreadable ??= error;
+      summary.unreadable += 1;
+      continue;
+    }
     const comparison = compareRevisions(repo.lastRevision, latest);
     if (comparison === "baseline") {
       await input.markScanned(repo.id, latest);
@@ -54,6 +76,9 @@ export async function scanRepositories(input: {
     await input.markScanned(repo.id, latest);
     if (outcome === "created") summary.changed += 1;
     else summary.unchanged += 1;
+  }
+  if (summary.unreadable > 0 && summary.unreadable + summary.skipped === input.repos.length) {
+    throw firstUnreadable;
   }
   return summary;
 }
