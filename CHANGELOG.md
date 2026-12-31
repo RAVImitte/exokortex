@@ -15,6 +15,10 @@
 - Scans report how far they got and give a plain reason when they fail (`GET /api/scans`).
 - Repositories of a disconnected account are no longer listed or counted. Reconnecting keeps their roles and history instead of adding them twice.
 - Fill portfolio from sources: the starter shows your public GitHub profile instead of a sample person, uses the language GitHub detects instead of assuming TypeScript, and reads descriptions as plain text. Only public GitHub repositories are added, private pages added earlier are removed, and a hand-built site or a page you edited is left alone.
+- A failed scan retries after 30 seconds, then after a minute, instead of waiting for the hourly run. A repository that was deleted, is empty, or had its history rewritten no longer stops the rest of the scan.
+- AI keys: a key from one known provider cannot be saved with another's address.
+- The Google connection link only works in the browser that started it.
+- Case studies no longer claim a "Solo" role or a 2026 timeframe.
 - New contact sheet design for the landing page, sign-in, and dashboard. The colour editor is gone. Light, dark, and system themes stay.
 - User guide, release readiness list, and feature ideas in `docs/`.
 

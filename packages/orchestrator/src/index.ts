@@ -42,4 +42,4 @@ export {
   starterProjectPath,
   type StarterProfile,
 } from "./portfolio-seed.js";
-export { runUserScan, scanRepositories, type ScanSummary } from "./scan.js";
+export { isUnreadable, runUserScan, scanRepositories, type ScanSummary } from "./scan.js";

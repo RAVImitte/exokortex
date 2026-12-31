@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { GitHubProvider } from "@exokortex/github";
 import { encryptString, importAesKey } from "@exokortex/security";
 import { enqueueCurate, enqueueScan, handleJob } from "../src/jobs.js";
 import { portfolioInstallation } from "../src/engineer.js";
 import type { Env } from "../src/env.js";
 import { seed, testDatabase } from "./database.js";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("database and job recovery", () => {
   it("recovers unsent jobs with their workflow and atomically deduplicates enqueue", async () => {
@@ -225,5 +229,78 @@ describe("database and job recovery", () => {
     await handleJob(env, manual.jobId);
     expect(generate).toHaveBeenCalledTimes(2);
     expect(await db.approvals.list(user.id)).toHaveLength(1);
+  });
+
+  it("queues a retry after the backoff instead of waiting for the hourly run", async () => {
+    const { db, d1, sqlite } = testDatabase();
+    const { user } = await seed(db);
+    const send = vi.fn(async () => undefined);
+    const env = { DB: d1, JOBS: { send } } as unknown as Env;
+    const { jobId } = await enqueueScan(env, db, {
+      userId: user.id,
+      installationId: "99",
+      idempotencyKey: "one",
+    });
+    send.mockClear();
+    const due = () => sqlite.prepare("UPDATE jobs SET next_run_at = NULL").run();
+    await handleJob(env, jobId);
+    expect(send).toHaveBeenLastCalledWith({ jobId }, { delaySeconds: 31 });
+    due();
+    await handleJob(env, jobId);
+    expect(send).toHaveBeenLastCalledWith({ jobId }, { delaySeconds: 61 });
+    due();
+    await handleJob(env, jobId);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect((await db.jobs.find(jobId))?.status).toBe("failed");
+  });
+
+  it("sets aside a change whose history was rewritten without calling the model", async () => {
+    const { db, d1 } = testDatabase();
+    const { user, repo } = await seed(db);
+    await db.repos.markScanned(user.id, repo.id, "new", new Date().toISOString());
+    await db.changes.insert({
+      userId: user.id,
+      repositoryId: repo.id,
+      fromRevision: "old",
+      toRevision: "new",
+    });
+    const [change] = await db.changes.listOpen(user.id);
+    const key = btoa("x".repeat(32));
+    await db.llm.create({
+      userId: user.id,
+      provider: "test",
+      baseUrl: "https://llm.example/v1",
+      model: "test",
+      encryptedApiKey: await encryptString(await importAesKey(key), "test-key"),
+      keyHint: "…",
+      keyVersion: 1,
+      activate: true,
+    });
+    const model = vi.fn();
+    vi.stubGlobal("fetch", model);
+    vi.spyOn(GitHubProvider.prototype, "discoverRepositories").mockResolvedValue([]);
+    vi.spyOn(GitHubProvider.prototype, "getLatestRevision").mockResolvedValue({
+      sha: "new",
+      branch: "main",
+    });
+    vi.spyOn(GitHubProvider.prototype, "getChanges").mockRejectedValue(
+      new Error("GitHub /repos/acme/api/compare/old...new returned 404"),
+    );
+    const env = {
+      DB: d1,
+      ENCRYPTION_KEY: key,
+      GITHUB_APP_ID: "123",
+      GITHUB_APP_PRIVATE_KEY: "unused",
+      JOBS: { send: async () => undefined },
+    } as unknown as Env;
+    const { jobId } = await enqueueScan(env, db, {
+      userId: user.id,
+      installationId: "99",
+      idempotencyKey: "rewritten",
+    });
+    await handleJob(env, jobId);
+    expect((await db.jobs.find(jobId))?.status).toBe("completed");
+    expect((await db.changes.get(user.id, change!.id))?.status).toBe("ignored");
+    expect(model).not.toHaveBeenCalled();
   });
 });

@@ -94,8 +94,9 @@ export function caseStudyContent(project: {
     title,
     flipId: `title-${slug}`,
     dek: purpose,
-    role: "Solo",
-    timeframe: "2026",
+    // Both fields are required. ExoKortex does not know either one, so it must not guess.
+    role: "Not recorded",
+    timeframe: "Not recorded",
     chapters: [
       { id: "problem", label: "Problem" },
       { id: "built", label: "What I built" },

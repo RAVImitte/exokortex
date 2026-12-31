@@ -7,13 +7,14 @@ import { storeDiscovered } from "../discover.js";
 import type { AppBindings } from "../http/types.js";
 import { pageOrigin } from "../auth.js";
 import { enqueueScan, githubProvider } from "../jobs.js";
-import { open, readCookie, seal, sessionSecret } from "../session.js";
-
-const CONNECT_COOKIE = "exo_github_connect";
-
-function connectCookie(nonce: string, secure: boolean, maxAge = 900): string {
-  return `${CONNECT_COOKIE}=${nonce}; HttpOnly; SameSite=Lax; Path=/api/github; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
-}
+import {
+  connectCookie,
+  connectCookieName,
+  open,
+  readCookie,
+  seal,
+  sessionSecret,
+} from "../session.js";
 
 export function registerGitHubRoutes(app: Hono<AppBindings>): void {
   app.get("/api/github/install", async (c) => {
@@ -28,7 +29,7 @@ export function registerGitHubRoutes(app: Hono<AppBindings>): void {
       throw new AppError("github_unconfigured", "GitHub App is not configured", 503);
     const returnTo = pageOrigin(c.env, c.req.raw);
     const nonce = crypto.randomUUID();
-    c.header("Set-Cookie", connectCookie(nonce, new URL(c.req.url).protocol === "https:"));
+    c.header("Set-Cookie", connectCookie("github", nonce, c.req.url));
     const state = await seal(sessionSecret(c.env), {
       purpose: "github-connect",
       stage: "install",
@@ -47,7 +48,7 @@ export function registerGitHubRoutes(app: Hono<AppBindings>): void {
     const state = c.req.query("state");
     if (!state) throw new AppError("invalid_callback", "Missing connection state");
     const install = await readInstallState(c.env, state);
-    if (!install || readCookie(c.req.raw, CONNECT_COOKIE) !== install.nonce) {
+    if (!install || readCookie(c.req.raw, connectCookieName("github")) !== install.nonce) {
       throw new AppError(
         "invalid_callback",
         "Install link expired or belongs to another browser",
@@ -93,7 +94,7 @@ export function registerGitHubRoutes(app: Hono<AppBindings>): void {
       );
     }
     const stored = await saveGitHubInstallation(c.env, install.sub, install.installationId);
-    c.header("Set-Cookie", connectCookie("", new URL(c.req.url).protocol === "https:", 0));
+    c.header("Set-Cookie", connectCookie("github", "", c.req.url, 0));
     return c.redirect(`${install.returnTo}/repositories?connected=${stored}`);
   });
 

@@ -22,7 +22,7 @@ Webhook bodies are checked with HMAC-SHA256 (`X-Hub-Signature-256`) before JSON 
 
 ## Sessions
 
-**Implemented.** Dev cookies are HttpOnly, `SameSite=Lax`, and HMAC-signed. The GitHub install `state` is the same seal, bound to the database user id, and expires in 15 minutes. Clerk verification is **Implemented** when `AUTH_MODE=clerk`: the browser sends the session token, and `APP_BASE_URL` is the authorized origin.
+**Implemented.** Dev cookies are HttpOnly, `SameSite=Lax`, and HMAC-signed. The GitHub and Google connect `state` is the same seal, bound to the database user id and to the browser with an HttpOnly cookie, and expires in 15 minutes. Clerk verification is **Implemented** when `AUTH_MODE=clerk`: the browser sends the session token, and `APP_BASE_URL` is the authorized origin.
 
 `SameSite=Lax` is the CSRF control for cookie-authenticated browser calls. There is no separate CSRF token. **Planned:** rate limiting. It is not in this slice.
 
